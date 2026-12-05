@@ -1,0 +1,3207 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KMRL AI Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233498db'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z'/></svg>" type="image/svg+xml">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="/assets/styles.css?v=1008">
+  <link rel="stylesheet" href="/assets/ai-info-button.css?v=1009">
+  <script src="/assets/main.js?v=1008" defer></script>
+  <script src="/assets/ai-cards.js" defer></script>
+  <script src="/assets/cleaning-stabling-functions.js?v=1008" defer></script>
+  <script src="/assets/whatif-functions.js?v=1008" defer></script>
+  <script src="/assets/ai-info-button.js?v=1009" defer></script>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <!-- Authentication Check Script -->
+  <script>
+    // Check authentication before loading dashboard
+    function checkAuthentication() {
+      const isLoggedIn = sessionStorage.getItem('isLoggedIn');
+      const userRole = sessionStorage.getItem('userRole');
+      const username = sessionStorage.getItem('username');
+      
+      if (!isLoggedIn || !userRole || !username) {
+        // Redirect to login page if not authenticated
+        window.location.href = '/';
+        return false;
+      }
+      
+      // Set user info in the UI
+      document.addEventListener('DOMContentLoaded', function() {
+        const userInfoElement = document.getElementById('userInfo');
+        if (userInfoElement) {
+          userInfoElement.textContent = `${username} (${userRole})`;
+        }
+        
+        // Show/hide features based on role
+        const adminOnlyElements = document.querySelectorAll('[data-admin-only]');
+        const employeeOnlyElements = document.querySelectorAll('[data-employee-only]');
+        
+        if (userRole === 'admin') {
+          // Admin can see everything
+          adminOnlyElements.forEach(el => el.style.display = 'block');
+          employeeOnlyElements.forEach(el => el.style.display = 'block');
+        } else if (userRole === 'employee') {
+          // Employee can see employee features and some admin features
+          adminOnlyElements.forEach(el => el.style.display = 'none');
+          employeeOnlyElements.forEach(el => el.style.display = 'block');
+        }
+      });
+      
+      return true;
+    }
+    
+    // Run authentication check immediately
+    if (!checkAuthentication()) {
+      // Stop execution if not authenticated
+      document.body.innerHTML = '<div style="text-align: center; padding: 50px; font-family: Arial, sans-serif;"><h2>Redirecting to login...</h2></div>';
+    }
+  </script>
+  <div class="app-container">
+    <nav class="sidebar" id="sidebar">
+      <div class="logo">
+        <div class="logo-container">
+          <div class="logo-icon">
+            <i class="fas fa-train"></i>
+          </div>
+          <div class="logo-text">
+            <h1>KMRL AI</h1>
+            <small>Induction Planning Platform</small>
+          </div>
+        </div>
+      </div>
+       <div class="nav-menu" id="navMenu">
+         <!-- OVERVIEW Section -->
+         <div class="nav-section">
+           <div class="nav-section-title">OVERVIEW</div>
+           <button class="nav-item active" data-section="dashboard"><i class="fas fa-chart-pie"></i><span>Dashboard</span></button>
+           <button class="nav-item" data-section="analytics"><i class="fas fa-chart-line"></i><span>Analytics</span></button>
+           <button class="nav-item" data-section="reports"><i class="fas fa-file-alt"></i><span>Reports</span></button>
+         </div>
+         
+         <!-- OPERATIONS Section -->
+         <div class="nav-section">
+           <div class="nav-section-title">OPERATIONS</div>
+           <button class="nav-item" data-section="fleet"><i class="fas fa-train"></i><span>Fleet Management</span></button>
+           <button class="nav-item" data-section="timetable"><i class="fas fa-clock"></i><span>Timetable</span></button>
+           <button class="nav-item" data-section="train-tracking"><i class="fas fa-location-dot"></i><span>Live Tracking</span></button>
+           <button class="nav-item" data-section="passenger-demand" data-admin-only="true"><i class="fas fa-users"></i><span>Demand Analysis</span></button>
+         </div>
+         
+         <!-- MAINTENANCE Section -->
+         <div class="nav-section" data-admin-only="true">
+           <div class="nav-section-title">MAINTENANCE</div>
+           <button class="nav-item" data-section="maintenance"><i class="fas fa-wrench"></i><span>Predictive Maintenance</span></button>
+           <button class="nav-item" data-section="maximo"><i class="fas fa-cogs"></i><span>IBM Maximo</span></button>
+          <button class="nav-item" data-section="cleaning"><i class="fas fa-broom"></i><span>Cleaning & Detailing</span></button>
+          <button class="nav-item" data-section="bay-management"><i class="fas fa-th-large"></i><span>Bay Management</span></button>
+         </div>
+         
+         <!-- INTELLIGENCE Section -->
+         <div class="nav-section" data-admin-only="true">
+           <div class="nav-section-title">INTELLIGENCE</div>
+           <button class="nav-item" data-section="whatif"><i class="fas fa-question-circle"></i><span>What If Analysis</span></button>
+           <button class="nav-item" data-section="weather"><i class="fas fa-cloud-sun"></i><span>Weather Integration</span></button>
+           <button class="nav-item" data-section="energy"><i class="fas fa-bolt"></i><span>Energy Optimization</span></button>
+         </div>
+         
+         <!-- BUSINESS Section -->
+         <div class="nav-section" data-admin-only="true">
+           <div class="nav-section-title">BUSINESS</div>
+           <button class="nav-item" data-section="branding"><i class="fas fa-bullhorn"></i><span>Branding & Revenue</span></button>
+         </div>
+         
+         <!-- SYSTEM Section -->
+         <div class="nav-section">
+           <div class="nav-section-title">SYSTEM</div>
+           <button class="nav-item" data-section="maps"><i class="fas fa-map-marked-alt"></i><span>Maps</span></button>
+           <button class="nav-item" data-section="alerts"><i class="fas fa-exclamation-triangle"></i><span>Alerts</span></button>
+         </div>
+       </div>
+    </nav>
+    <main class="main-content">
+      <header class="header">
+        <div class="left"><button id="hamburger"><i class="fas fa-bars"></i></button><h2 id="pageTitle">Dashboard</h2></div>
+        <div class="right">
+          <div class="notification-container">
+            <button id="notifBtn" class="icon-btn"><i class="fas fa-bell"></i><span id="notifCount" class="badge">0</span></button>
+            <div id="notificationDropdown" class="notification-dropdown">
+              <div class="notification-header">
+                <h3>Notifications</h3>
+                <button id="clearAllNotifications" class="btn-clear">Clear All</button>
+              </div>
+              <div id="notificationList" class="notification-list">
+                <!-- Notifications will be populated here -->
+              </div>
+              <div class="notification-footer">
+                <button id="viewAllNotifications" class="btn-view-all">View All Alerts</button>
+              </div>
+            </div>
+          </div>
+          <button id="languageToggle" class="icon-btn" title="Toggle Language">
+            <i class="fas fa-globe"></i>
+            <span id="languageIndicator">EN</span>
+          </button>
+          <button id="themeToggle" class="icon-btn"><i class="fas fa-moon"></i></button>
+          <div class="user-info">
+            <span id="userInfo" class="user-name">User</span>
+            <button id="logoutBtn" class="icon-btn logout-btn" title="Logout">
+              <i class="fas fa-sign-out-alt"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+      <div class="content container">
+        <section id="dashboard" class="section active">
+          <div class="metrics-row" id="dashboardMetrics"></div>
+          
+          
+          <div class="cards-row">
+            <div class="card">
+              <h3>Fleet Status Distribution</h3>
+              <canvas id="fleetStatusChart" height="200"></canvas>
+            </div>
+            <div class="card">
+              <h3>Top Train Performers</h3>
+              <div id="topPerformers"></div>
+            </div>
+            <div class="card weather-card" id="weatherCard">
+              <h3><i class="fas fa-cloud-sun"></i> Current Weather<div class="ai-info-button card-context" data-reasoning-key="weather-integration"><span class="ai-tooltip">Machine learning predicts weather impact on operations using historical data and real-time weather conditions.</span></div></h3>
+              <div class="weather-main">
+                <div class="weather-temp-display">
+                  <div id="weatherTemp">--°C</div>
+                  <div id="weatherFeelsLike">Feels like --°C</div>
+                </div>
+                <div class="weather-condition-display">
+                  <div id="weatherIcon" class="weather-icon">🌤️</div>
+                  <div id="weatherDesc">Loading...</div>
+                </div>
+              </div>
+              <div class="weather-metrics-mini">
+                <div class="weather-metric-mini">
+                  <i class="fas fa-tint"></i>
+                  <span id="weatherHumidity">--%</span>
+                </div>
+                <div class="weather-metric-mini">
+                  <i class="fas fa-wind"></i>
+                  <span id="weatherWindSpeed">-- m/s</span>
+                </div>
+                <div class="weather-metric-mini">
+                  <i class="fas fa-eye"></i>
+                  <span id="weatherVisibility">-- km</span>
+                </div>
+              </div>
+              <canvas id="temp7Chart" height="120"></canvas>
+            </div>
+          </div>
+          
+          <!-- Weather Impact & Alerts Section -->
+          <div class="cards-row">
+            <div class="card weather-impact-card">
+              <h3><i class="fas fa-exclamation-triangle"></i> Weather Impact on Operations</h3>
+              <div id="weatherImpactDisplay">
+                <div class="impact-metric">
+                  <div class="impact-label">Overall Impact Factor</div>
+                  <div class="impact-value" id="weatherImpactFactor">--</div>
+                  <div class="impact-status" id="weatherImpactStatus">Loading...</div>
+                </div>
+                <div class="impact-recommendations" id="weatherRecommendations">
+                  <div class="recommendation-item">
+                    <i class="fas fa-info-circle"></i>
+                    <span>Loading weather recommendations...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="card weather-alerts-card">
+              <h3><i class="fas fa-bell"></i> Weather Alerts & Warnings</h3>
+              <div id="weatherAlertsDisplay">
+                <div class="alert-item">
+                  <i class="fas fa-info-circle"></i>
+                  <span>Loading weather alerts...</span>
+                </div>
+              </div>
+              <div class="weather-forecast-mini">
+                <h4>Next 3 Days</h4>
+                <div id="miniForecast" class="mini-forecast-grid">
+                  <!-- Mini forecast will be populated here -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="fleet" class="section">
+          <div class="section-header">
+            <h2><i class="fas fa-train"></i> Fleet Status & Performance Overview</h2>
+          </div>
+          
+          <!-- Key Performance Indicators -->
+          <div class="metrics-row" id="fleetMetrics"></div>
+          
+          <!-- Filters -->
+          <div class="filter-controls">
+            <div class="filter-group">
+              <label>Filter by Depot</label>
+              <select id="depotFilter">
+                <option value="all">All</option>
+                <option value="Kakkanad Depot">Kakkanad Depot</option>
+                <option value="Muttom Yard">Muttom Yard</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Filter by Status</label>
+              <select id="statusFilter">
+                <option value="all">All</option>
+                <option value="Available">Available</option>
+                <option value="Standby">Standby</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="IBL">IBL</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Sort by</label>
+              <select id="sortBy">
+                <option value="score">AI Score</option>
+                <option value="id">ID</option>
+                <option value="fitness">Fitness Expiry</option>
+                <option value="performance">Performance</option>
+                <option value="punctuality">Punctuality</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>&nbsp;</label>
+              <button id="clearFilters" class="btn btn-secondary">
+                <i class="fas fa-times"></i> Clear Filters
+              </button>
+            </div>
+          </div>
+          <div id="filterStatus" class="filter-status"></div>
+
+
+          <!-- Fleet Overview Cards -->
+          <div class="card fleet-overview">
+            <h3><i class="fas fa-train" style="color: #3498db;"></i> 🚆 Fleet Overview</h3>
+            <div id="fleetOverview" class="fleet-cards-grid"></div>
+          </div>
+
+          <!-- Top Performers Section -->
+          <div class="card top-performers">
+            <h3><i class="fas fa-trophy"></i> 🏆 Top Performers<div class="ai-info-button card-context" data-reasoning-key="fleet-performance"><span class="ai-tooltip">Machine learning models evaluate train reliability, punctuality, and energy efficiency to determine performance rankings with 94% accuracy.</span></div></h3>
+            <div class="table-container">
+              <table class="performance-table">
+                <thead>
+                  <tr>
+                    <th>Trainset ID</th>
+                    <th>Performance Score</th>
+                    <th>Depot</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="topPerformersBody">
+                  <!-- Top performers will be populated here -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detected Anomalies Section -->
+          <div class="card anomalies-detected">
+            <h3><i class="fas fa-exclamation-triangle"></i> ⚠️ Detected Anomalies</h3>
+            <div class="table-container">
+              <table class="performance-table">
+                <thead>
+                  <tr>
+                    <th>Trainset ID</th>
+                    <th>Performance Score</th>
+                    <th>Depot</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="anomaliesBody">
+                  <!-- Anomalies will be populated here -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Depot Performance Analysis -->
+          <div class="card depot-analysis">
+            <h3><i class="fas fa-chart-bar"></i> Depot Performance Analysis</h3>
+            <p class="subtitle">Average Performance by Depot</p>
+            <canvas id="depotChart" height="300"></canvas>
+          </div>
+
+          <!-- Punctuality Analysis -->
+          <div class="card punctuality-analysis">
+            <h3><i class="fas fa-clock" style="color: #ff6b9d;"></i> Punctuality Analysis</h3>
+            <div class="punctuality-metrics" id="punctualityMetrics">
+              <div class="metric">
+                <div class="metric-value">--</div>
+                <div class="metric-label">Excellent (≥99.7%)</div>
+              </div>
+              <div class="metric">
+                <div class="metric-value">--</div>
+                <div class="metric-label">Good (99.5-99.7%)</div>
+              </div>
+              <div class="metric">
+                <div class="metric-value">--</div>
+                <div class="metric-label">Average Punctuality</div>
+              </div>
+            </div>
+          </div>
+
+          
+        </section>
+
+        <section id="weather" class="section">
+          <!-- Weather Monitoring Header -->
+          <div class="section-header">
+            <h2><i class="fas fa-cloud-sun"></i> 🌤️ Weather Monitoring & Impact Analysis</h2>
+            <div class="weather-controls">
+              <button id="refreshWeather" class="btn btn-secondary">
+                <i class="fas fa-sync-alt"></i> Refresh Weather Data
+              </button>
+              <button id="toggleWeatherTheme" class="btn btn-primary">
+                <i class="fas fa-palette"></i> Toggle Weather Theme
+              </button>
+            </div>
+          </div>
+
+          <!-- Current Weather Metrics -->
+          <div class="metrics-row" id="weatherMetrics">
+            <!-- Weather metrics will be populated here -->
+          </div>
+
+          <!-- Weather Impact Analysis -->
+          <div class="card weather-impact-card">
+            <h3><i class="fas fa-chart-line"></i> Weather Impact on Operations</h3>
+            <div class="weather-impact-metrics" id="weatherImpactMetrics">
+              <!-- Weather impact metrics will be populated here -->
+            </div>
+          </div>
+
+          <!-- Weather Data Cards -->
+          <!-- Weather Forecast Card - Full Width (Above Current Weather) -->
+          <div class="card weather-forecast-card full-width-card">
+            <h3><i class="fas fa-calendar-alt"></i> 7-Day Weather Forecast</h3>
+            <div class="forecast-container">
+              <canvas id="weatherForecastChart" height="200"></canvas>
+            </div>
+            <div class="forecast-day-cards" id="forecastDayCards">
+              <!-- Detailed day cards will be populated here -->
+            </div>
+          </div>
+
+          <!-- Current Weather Card - Optimized Layout -->
+          <div class="card weather-current-card optimized-card">
+            <h3><i class="fas fa-thermometer-half"></i> Current Weather</h3>
+            <div class="weather-optimized-display" id="currentWeatherDisplay">
+              <!-- Left side: Main weather info -->
+              <div class="weather-main-info">
+                <div class="weather-location-time">
+                  <div class="weather-location">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span id="weatherLocation">Kochi Metro</span>
+                  </div>
+                  <div class="weather-time">
+                    <i class="fas fa-clock"></i>
+                    <span id="weatherTime">--:--:--</span>
+                  </div>
+                </div>
+                <div class="weather-temp-main">
+                  <div class="weather-temp-large" id="weatherTempLarge">--°C</div>
+                  <div class="weather-feels-like" id="weatherFeelsLikeLarge">Feels like --°C</div>
+                </div>
+                <div class="weather-condition-main">
+                  <div class="weather-icon-large" id="weatherIconLarge">🌤️</div>
+                  <div class="weather-desc-main" id="weatherDescMain">Loading...</div>
+                </div>
+              </div>
+              
+              <!-- Right side: Detailed metrics grid -->
+              <div class="weather-metrics-detailed">
+                <div class="weather-metric-detailed">
+                  <div class="metric-icon">
+                    <i class="fas fa-tint"></i>
+                  </div>
+                  <div class="metric-info">
+                    <div class="metric-label">HUMIDITY</div>
+                    <div class="metric-value" id="weatherHumidityDetailed">--%</div>
+                  </div>
+                </div>
+                <div class="weather-metric-detailed">
+                  <div class="metric-icon">
+                    <i class="fas fa-weight-hanging"></i>
+                  </div>
+                  <div class="metric-info">
+                    <div class="metric-label">PRESSURE</div>
+                    <div class="metric-value" id="weatherPressureDetailed">-- hPa</div>
+                  </div>
+                </div>
+                <div class="weather-metric-detailed">
+                  <div class="metric-icon">
+                    <i class="fas fa-wind"></i>
+                  </div>
+                  <div class="metric-info">
+                    <div class="metric-label">WIND SPEED</div>
+                    <div class="metric-value" id="weatherWindSpeedDetailed">-- m/s</div>
+                  </div>
+                </div>
+                <div class="weather-metric-detailed">
+                  <div class="metric-icon">
+                    <i class="fas fa-eye"></i>
+                  </div>
+                  <div class="metric-info">
+                    <div class="metric-label">VISIBILITY</div>
+                    <div class="metric-value" id="weatherVisibilityDetailed">-- km</div>
+                  </div>
+                </div>
+                <div class="weather-metric-detailed">
+                  <div class="metric-icon">
+                    <i class="fas fa-sun"></i>
+                  </div>
+                  <div class="metric-info">
+                    <div class="metric-label">UV INDEX</div>
+                    <div class="metric-value" id="weatherUVDetailed">--</div>
+                  </div>
+                </div>
+                <div class="weather-metric-detailed">
+                  <div class="metric-icon">
+                    <i class="fas fa-cloud-rain"></i>
+                  </div>
+                  <div class="metric-info">
+                    <div class="metric-label">RAINFALL</div>
+                    <div class="metric-value" id="weatherRainfallDetailed">-- mm</div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Bottom: Wind direction -->
+              <div class="weather-wind-direction">
+                <div class="wind-direction-icon">
+                  <i class="fas fa-arrow-left" id="windDirectionIcon"></i>
+                </div>
+                <div class="wind-direction-text">
+                  Wind Direction: <span id="windDirectionDegrees">--°</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-Station Weather Data -->
+          <div class="card multi-station-weather">
+            <h3><i class="fas fa-map-marker-alt"></i> Multi-Station Weather Monitoring</h3>
+            <div class="station-selector">
+              <label>Select Station:</label>
+              <select id="stationSelector">
+                <option value="Kochi">Kochi</option>
+                <option value="Aluva">Aluva</option>
+                <option value="Kakkanad">Kakkanad</option>
+                <option value="Petta">Petta</option>
+              </select>
+            </div>
+            <div class="station-weather-grid" id="stationWeatherGrid">
+              <!-- Station weather data will be populated here -->
+            </div>
+          </div>
+
+          <!-- Weather Alerts and Recommendations -->
+          <div class="cards-row weather-alerts-recommendations-row">
+            <div class="card weather-alerts-card">
+              <h3><i class="fas fa-exclamation-triangle"></i> Weather Alerts</h3>
+              <div class="alerts-container" id="weatherAlerts">
+                <!-- Weather alerts will be populated here -->
+              </div>
+            </div>
+
+            <div class="card weather-recommendations-card">
+              <h3><i class="fas fa-lightbulb"></i> Operational Recommendations</h3>
+              <div class="recommendations-container" id="weatherRecommendations">
+                <!-- Weather recommendations will be populated here -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Weather Pattern Analysis -->
+          <div class="card weather-patterns-card">
+            <h3><i class="fas fa-chart-bar"></i> Weather Pattern Analysis</h3>
+            <div class="pattern-analysis-grid" id="weatherPatternAnalysis">
+              <!-- Weather pattern analysis will be populated here -->
+            </div>
+          </div>
+
+          <!-- Environmental Impact Analysis -->
+          <div class="card environmental-impact-card">
+            <h3><i class="fas fa-leaf"></i> Environmental Impact Analysis</h3>
+            <div class="environmental-metrics" id="environmentalMetrics">
+              <!-- Environmental metrics will be populated here -->
+            </div>
+          </div>
+
+          <!-- Weather Data Export -->
+          <div class="card weather-export-card">
+            <h3><i class="fas fa-download"></i> Weather Data Export</h3>
+            <div class="export-controls">
+              <button id="exportWeatherData" class="btn btn-primary">
+                <i class="fas fa-file-csv"></i> Export Weather Data
+              </button>
+              <button id="exportWeatherReport" class="btn btn-secondary">
+                <i class="fas fa-file-alt"></i> Export Weather Report
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Enhanced Cleaning Management Section -->
+        <section id="cleaning" class="section">
+          <div class="section-header">
+            <h2><i class="fas fa-broom"></i> 🧹 Advanced Cleaning & Detailing Management<div class="ai-info-button card-context" data-reasoning-key="cleaning-management"><span class="ai-tooltip">AI-powered cleaning management system that optimizes staff allocation, schedules maintenance windows, and ensures efficient bay utilization for train cleaning operations.</span></div></h2>
+            <div class="section-actions">
+              <button class="btn btn-secondary" onclick="exportCleaningReport()">
+                <i class="fas fa-download"></i> Export Report
+              </button>
+              <button class="btn btn-primary" onclick="refreshCleaningData()">
+                <i class="fas fa-sync-alt"></i> Refresh
+              </button>
+            </div>
+          </div>
+          
+          <!-- Enhanced Cleaning Dashboard -->
+          <div class="metrics-row">
+            <div class="metric-card enhanced">
+              <div class="metric-icon"><i class="fas fa-users"></i></div>
+              <div class="metric-content">
+                <div class="metric-label">Available Staff<div class="ai-info-button card-context" data-reasoning-key="staff-allocation"><span class="ai-tooltip">AI analyzes current workload, shift patterns, and staff skills to predict optimal workforce allocation for cleaning operations.</span></div></div>
+                <div class="metric-value" id="availableStaff">0</div>
+                <div class="metric-trend positive">+2 from yesterday</div>
+              </div>
+            </div>
+            <div class="metric-card enhanced">
+              <div class="metric-icon"><i class="fas fa-warehouse"></i></div>
+              <div class="metric-content">
+                <div class="metric-label">Active Cleaning Bays<div class="ai-info-button card-context" data-reasoning-key="bay-management"><span class="ai-tooltip">AI tracks bay utilization patterns and predicts cleaning efficiency based on bay characteristics and train types for optimal resource allocation.</span></div></div>
+                <div class="metric-value" id="cleaningBays">0</div>
+                <div class="metric-trend neutral">8 total bays</div>
+              </div>
+            </div>
+            <div class="metric-card enhanced">
+              <div class="metric-icon"><i class="fas fa-clock"></i></div>
+              <div class="metric-content">
+                <div class="metric-label">Avg Cleaning Time</div>
+                <div class="metric-value" id="avgCleaningTime">0 min</div>
+                <div class="metric-trend negative">+5 min from target</div>
+              </div>
+            </div>
+            <div class="metric-card enhanced">
+              <div class="metric-icon"><i class="fas fa-check-circle"></i></div>
+              <div class="metric-content">
+                <div class="metric-label">Quality Score</div>
+                <div class="metric-value" id="qualityScore">0%</div>
+                <div class="metric-trend positive">+3% this week</div>
+              </div>
+            </div>
+            <div class="metric-card enhanced">
+              <div class="metric-icon"><i class="fas fa-chart-line"></i></div>
+              <div class="metric-content">
+                <div class="metric-label">Efficiency Rate</div>
+                <div class="metric-value" id="efficiencyRate">0%</div>
+                <div class="metric-trend positive">+7% improvement</div>
+              </div>
+            </div>
+            <div class="metric-card enhanced">
+              <div class="metric-icon"><i class="fas fa-leaf"></i></div>
+              <div class="metric-content">
+                <div class="metric-label">Water Usage</div>
+                <div class="metric-value" id="waterUsage">0 L</div>
+                <div class="metric-trend negative">+15% from target</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Enhanced Cleaning Schedule and Bay Status -->
+          <div class="charts-row">
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-calendar-alt"></i> 📅 Cleaning Schedule & Progress<div class="ai-info-button card-context" data-reasoning-key="cleaning-schedule"><span class="ai-tooltip">AI optimizes cleaning schedules using workforce availability, bay occupancy patterns, and historical cleaning duration data to maximize efficiency.</span></div></h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-primary" onclick="addCleaningTask()">
+                    <i class="fas fa-plus"></i> Add Task
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="cleaningSchedule"></div>
+              </div>
+            </div>
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-warehouse"></i> 🏭 Bay Occupancy & Status<div class="ai-info-button card-context" data-reasoning-key="bay-occupancy"><span class="ai-tooltip">AI monitors bay utilization in real-time using IoT sensors and predicts optimal bay assignments based on cleaning schedules and train maintenance patterns.</span></div></h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-secondary" onclick="toggleBayView()">
+                    <i class="fas fa-th"></i> Grid View
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="bayOccupancy"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- New Enhanced Features Row -->
+          <div class="charts-row">
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-chart-pie"></i> 📊 Cleaning Analytics</h3>
+                <div class="card-actions">
+                  <select class="time-filter" id="analyticsTimeFilter">
+                    <option value="today">Today</option>
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                  </select>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="cleaningAnalytics"></div>
+              </div>
+            </div>
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-robot"></i> 🤖 AI-Powered Insights</h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-primary" onclick="generateAIInsights()">
+                    <i class="fas fa-brain"></i> Generate
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="aiInsights"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Enhanced Resource Management -->
+          <div class="card enhanced">
+            <div class="card-header">
+              <h3><i class="fas fa-users-cog"></i> 👥 Advanced Resource Management</h3>
+              <div class="card-actions">
+                <button class="btn btn-sm btn-primary" onclick="manageStaff()">
+                  <i class="fas fa-user-plus"></i> Manage Staff
+                </button>
+              </div>
+            </div>
+            <div class="card-content">
+              <div id="resourceManagement"></div>
+            </div>
+          </div>
+
+          <!-- New Equipment & Maintenance Section -->
+          <div class="charts-row">
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-tools"></i> 🔧 Equipment Status & Maintenance</h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-warning" onclick="scheduleMaintenance()">
+                    <i class="fas fa-calendar-plus"></i> Schedule
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="equipmentStatus"></div>
+              </div>
+            </div>
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-leaf"></i> 🌱 Environmental Impact</h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-success" onclick="viewEnvironmentalReport()">
+                    <i class="fas fa-chart-bar"></i> Report
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="environmentalImpact"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- New Quality Control Section -->
+          <div class="card enhanced">
+            <div class="card-header">
+              <h3><i class="fas fa-clipboard-check"></i> ✅ Quality Control & Inspections</h3>
+              <div class="card-actions">
+                <button class="btn btn-sm btn-primary" onclick="startInspection()">
+                  <i class="fas fa-search"></i> Start Inspection
+                </button>
+              </div>
+            </div>
+            <div class="card-content">
+              <div id="qualityControl"></div>
+            </div>
+          </div>
+
+          <!-- New Training & Certification Section -->
+          <div class="charts-row">
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-graduation-cap"></i> 🎓 Staff Training & Certification</h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-info" onclick="scheduleTraining()">
+                    <i class="fas fa-calendar-alt"></i> Schedule Training
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="trainingCertification"></div>
+              </div>
+            </div>
+            <div class="card enhanced">
+              <div class="card-header">
+                <h3><i class="fas fa-dollar-sign"></i> 💰 Cost Analysis & Budget</h3>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-success" onclick="viewBudgetReport()">
+                    <i class="fas fa-file-invoice"></i> Budget Report
+                  </button>
+                </div>
+              </div>
+              <div class="card-content">
+                <div id="costAnalysis"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+
+        <section id="branding" class="section">
+          <div class="section-header">
+            <h2><i class="fas fa-bullhorn"></i> 🤖 AI-Powered Branding & Revenue Management</h2>
+          </div>
+          
+          <!-- ML Model Performance Section -->
+          <div class="card ml-section">
+            <h3><i class="fas fa-brain"></i> 🧠 ML Model Performance<div class="ai-info-button card-context" data-reasoning-key="analytics-performance"><span class="ai-tooltip">AI processes real-time data streams to generate insights on fleet performance and operational efficiency using advanced machine learning algorithms.</span></div></h3>
+            <div class="ml-performance-grid" id="mlPerformanceGrid">
+              <!-- ML performance metrics will be populated here -->
+            </div>
+          </div>
+          
+          <!-- Key Metrics Cards -->
+          <div class="metrics-row" id="brandingMetrics">
+            <!-- Key metrics will be populated here -->
+          </div>
+          
+          
+          <!-- Charts Row -->
+          <div class="charts-row">
+            <div class="card">
+              <h3><i class="fas fa-chart-bar"></i> 📊 Top Performing Campaigns</h3>
+              <div class="chart-container">
+                <canvas id="topCampaignsChart" height="300"></canvas>
+              </div>
+            </div>
+            <div class="card">
+              <h3><i class="fas fa-chart-pie"></i> 💰 Revenue Distribution by Category</h3>
+              <div class="chart-container">
+                <canvas id="revenueDistributionChart" height="300"></canvas>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Advanced Analytics -->
+          <div class="charts-row">
+            <div class="card">
+              <h3><i class="fas fa-chart-scatter"></i> 📈 ROI vs Investment by Category</h3>
+              <div class="chart-container">
+                <canvas id="roiInvestmentChart" height="300"></canvas>
+              </div>
+            </div>
+            <div class="card">
+              <h3><i class="fas fa-users"></i> 👥 Engagement Rate by Demographic</h3>
+              <div class="chart-container">
+                <canvas id="engagementDemographicChart" height="300"></canvas>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Peak Hour Performance -->
+          <div class="card" id="peakHourPerformanceCard">
+            <h3><i class="fas fa-clock"></i> ⏰ Peak Hour Performance by Compartment Type</h3>
+            <div class="chart-container">
+              <canvas id="peakHourChart" height="300"></canvas>
+            </div>
+          </div>
+          
+          <!-- Campaign Performance Data Table -->
+          <div class="card" id="campaignPerformanceDataCard">
+            <h3><i class="fas fa-table"></i> 📋 Campaign Performance Data</h3>
+            
+            <!-- Filters -->
+            <div class="filter-controls">
+              <div class="filter-group">
+                <label>Filter by Category</label>
+                <select id="categoryFilter">
+                  <option value="all">All</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label>Minimum ROI</label>
+                <input type="range" id="minRoiFilter" min="-0.13" max="0.30" step="0.01" value="0.00">
+                <span id="minRoiValue">0.00</span>
+              </div>
+              <div class="filter-group">
+                <label>&nbsp;</label>
+                <button id="clearCampaignFilters" class="btn btn-secondary">
+                  <i class="fas fa-times"></i> Clear Filters
+                </button>
+              </div>
+            </div>
+            
+            <div class="table-container">
+              <table class="performance-table" id="campaignDataTable">
+                <thead>
+                  <tr>
+                    <th>Campaign ID</th>
+                    <th>Advertiser</th>
+                    <th>Category</th>
+                    <th>Subcategory</th>
+                    <th>Revenue Generated</th>
+                    <th>ROI</th>
+                    <th>Engagement Rate</th>
+                    <th>Target Demographic</th>
+                  </tr>
+                </thead>
+                <tbody id="campaignDataBody">
+                  <!-- Campaign data will be populated here -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+          
+          <!-- Export Section -->
+          <div class="card">
+            <h3><i class="fas fa-download"></i> 📤 Export Data</h3>
+            <div class="export-buttons">
+              <button id="exportFilteredData" class="btn btn-primary">
+                <i class="fas fa-file-csv"></i> Download Filtered Data as CSV
+              </button>
+              <button id="exportModelPerformance" class="btn btn-secondary">
+                <i class="fas fa-brain"></i> Export ML Model Performance
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="whatif" class="section">
+          <!-- What If Analysis Header -->
+          <div class="section-header">
+            <h2><i class="fas fa-question-circle"></i> 🔮 What If Analysis & Scenario Planning<div class="ai-info-button card-context" data-reasoning-key="whatif-analysis"><span class="ai-tooltip">AI simulates scenarios using historical patterns to predict operational impact of schedule changes and policy modifications.</span></div></h2>
+            <p>Simulate different scenarios and analyze their potential impact on metro operations</p>
+          </div>
+
+          <!-- Scenario Selection -->
+          <div class="card">
+            <h3><i class="fas fa-cogs"></i> Scenario Configuration</h3>
+            <div class="scenario-controls">
+              <div class="scenario-type-selector">
+                <label>Scenario Type:</label>
+                <select id="scenarioType" onchange="loadScenarioTemplate()">
+                  <option value="">Select a scenario type...</option>
+                  <option value="fleet">Fleet Operations</option>
+                  <option value="demand">Passenger Demand</option>
+                  <option value="weather">Weather Impact</option>
+                  <option value="maintenance">Maintenance Schedule</option>
+                  <option value="energy">Energy Consumption</option>
+                  <option value="timetable">Timetable Changes</option>
+                  <option value="scheduled_maintenance">Scheduled Track/Route Maintenance</option>
+                  <option value="custom">Custom Scenario</option>
+                </select>
+              </div>
+              
+              <div class="scenario-parameters" id="scenarioParameters">
+                <!-- Dynamic parameters will be loaded here -->
+              </div>
+              
+              <div class="scenario-actions">
+                <button id="runScenario" class="btn btn-primary" onclick="runScenarioAnalysis()">
+                  <i class="fas fa-play"></i> Run Analysis
+                </button>
+                <button id="resetScenario" class="btn btn-secondary" onclick="resetScenario()">
+                  <i class="fas fa-undo"></i> Reset
+                </button>
+                <button id="saveScenario" class="btn btn-success" onclick="saveScenario()">
+                  <i class="fas fa-save"></i> Save Scenario
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Current State -->
+          <div class="card">
+            <h3><i class="fas fa-chart-line"></i> Current State</h3>
+            <div class="current-metrics" id="currentMetrics">
+              <!-- Current metrics will be populated here -->
+            </div>
+          </div>
+
+        <!-- AI Scenario Impact Analysis -->
+        <div class="card ai-scenario-impact-professional">
+          <div class="ai-impact-header-professional">
+            <div class="ai-impact-title-professional">
+              <div class="ai-icon-professional">
+                <i class="fas fa-brain"></i>
+              </div>
+              <div class="ai-title-content-professional">
+                <h3>AI Scenario Impact Analysis<div class="ai-info-button card-context" data-reasoning-key="robustness-analysis"><span class="ai-tooltip">AI evaluates solution stability under varying conditions by simulating different operational scenarios.</span></div></h3>
+                <p>Advanced predictive analytics for intelligent decision making</p>
+              </div>
+            </div>
+            <div class="ai-status-professional" id="aiStatusProfessional">
+              <div class="status-indicator" id="statusIndicator">
+                <i class="fas fa-clock"></i>
+                <span>Ready</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="ai-impact-content-professional" id="aiImpactContentProfessional">
+            <!-- Loading State -->
+            <div class="impact-loading-professional" id="impactLoadingProfessional" style="display: none;">
+              <div class="loading-container">
+                <div class="ai-loading-animation">
+                  <div class="brain-pulse">
+                    <i class="fas fa-brain"></i>
+                  </div>
+                  <div class="loading-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </div>
+                </div>
+                <div class="loading-text">
+                  <h4>AI Analysis in Progress</h4>
+                  <p>Analyzing scenario impact using advanced machine learning algorithms...</p>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Results State -->
+            <div class="impact-results-professional" id="impactResultsProfessional" style="display: none;">
+              <!-- Executive Summary -->
+              <div class="executive-summary">
+                <div class="summary-header">
+                  <i class="fas fa-chart-line"></i>
+                  <h4>Executive Summary</h4>
+                  <div class="confidence-badge" id="confidenceBadge">
+                    <span class="confidence-score" id="confidenceScore">--</span>
+                    <span class="confidence-label">Confidence</span>
+                  </div>
+                </div>
+                <div class="summary-content" id="summaryContent">
+                  <p>Select and run a scenario to see AI-powered impact analysis.</p>
+                </div>
+              </div>
+              
+              <!-- Impact Metrics Grid -->
+              <div class="impact-metrics-grid">
+                <div class="metrics-header">
+                  <i class="fas fa-tachometer-alt"></i>
+                  <h4>Impact Metrics</h4>
+                </div>
+                <div class="metrics-container" id="metricsContainer">
+                  <div class="metric-card-professional">
+                    <div class="metric-icon">
+                      <i class="fas fa-train"></i>
+                    </div>
+                    <div class="metric-content">
+                      <div class="metric-label">Operational Impact</div>
+                      <div class="metric-value" id="operationalImpact">--</div>
+                      <div class="metric-change" id="operationalChange">--</div>
+                    </div>
+                  </div>
+                  
+                  <div class="metric-card-professional">
+                    <div class="metric-icon">
+                      <i class="fas fa-users"></i>
+                    </div>
+                    <div class="metric-content">
+                      <div class="metric-label">Passenger Impact</div>
+                      <div class="metric-value" id="passengerImpact">--</div>
+                      <div class="metric-change" id="passengerChange">--</div>
+                    </div>
+                  </div>
+                  
+                  <div class="metric-card-professional">
+                    <div class="metric-icon">
+                      <i class="fas fa-bolt"></i>
+                    </div>
+                    <div class="metric-content">
+                      <div class="metric-label">Energy Impact</div>
+                      <div class="metric-value" id="energyImpact">--</div>
+                      <div class="metric-change" id="energyChange">--</div>
+                    </div>
+                  </div>
+                  
+                  <div class="metric-card-professional">
+                    <div class="metric-icon">
+                      <i class="fas fa-rupee-sign"></i>
+                    </div>
+                    <div class="metric-content">
+                      <div class="metric-label">Cost Impact</div>
+                      <div class="metric-value" id="costImpact">--</div>
+                      <div class="metric-change" id="costChange">--</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Risk Assessment -->
+              <div class="risk-assessment">
+                <div class="risk-header">
+                  <i class="fas fa-shield-alt"></i>
+                  <h4>Risk Assessment</h4>
+                </div>
+                <div class="risk-content" id="riskContent">
+                  <div class="risk-levels">
+                    <div class="risk-item">
+                      <div class="risk-label">Implementation Risk</div>
+                      <div class="risk-bar">
+                        <div class="risk-fill" id="implementationRisk" style="width: 0%"></div>
+                      </div>
+                      <div class="risk-value" id="implementationRiskValue">Low</div>
+                    </div>
+                    
+                    <div class="risk-item">
+                      <div class="risk-label">Operational Risk</div>
+                      <div class="risk-bar">
+                        <div class="risk-fill" id="operationalRisk" style="width: 0%"></div>
+                      </div>
+                      <div class="risk-value" id="operationalRiskValue">Low</div>
+                    </div>
+                    
+                    <div class="risk-item">
+                      <div class="risk-label">Financial Risk</div>
+                      <div class="risk-bar">
+                        <div class="risk-fill" id="financialRisk" style="width: 0%"></div>
+                      </div>
+                      <div class="risk-value" id="financialRiskValue">Low</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- AI Recommendations -->
+              <div class="ai-recommendations-professional">
+                <div class="recommendations-header">
+                  <i class="fas fa-lightbulb"></i>
+                  <h4>AI Recommendations<div class="ai-info-button card-context" data-reasoning-key="recommendation-engine"><span class="ai-tooltip">AI generates actionable recommendations by analyzing operational data, performance metrics, and optimization opportunities using advanced algorithms.</span></div></h4>
+                </div>
+                <div class="recommendations-list" id="recommendationsList">
+                  <div class="recommendation-item-professional">
+                    <div class="recommendation-icon">
+                      <i class="fas fa-info-circle"></i>
+                    </div>
+                    <div class="recommendation-content">
+                      <div class="recommendation-title">Run a scenario analysis to get AI recommendations</div>
+                      <div class="recommendation-description">Select a scenario type and click "Run Analysis" to see intelligent recommendations.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Sensitivity Analysis -->
+              <div class="sensitivity-analysis">
+                <div class="sensitivity-header">
+                  <i class="fas fa-chart-line"></i>
+                  <h4>Sensitivity Analysis</h4>
+                </div>
+                <div class="sensitivity-content" id="sensitivityContent">
+                  <div class="sensitivity-item">
+                    <div class="sensitivity-label">Parameter Sensitivity</div>
+                    <div class="sensitivity-bars">
+                      <div class="sensitivity-bar">
+                        <span class="bar-label">Passenger Demand</span>
+                        <div class="bar-fill" id="passengerSensitivity" style="width: 0%"></div>
+                      </div>
+                      <div class="sensitivity-bar">
+                        <span class="bar-label">Energy Efficiency</span>
+                        <div class="bar-fill" id="energySensitivity" style="width: 0%"></div>
+
+                      </div>
+                      <div class="sensitivity-bar">
+                        <span class="bar-label">Operational Cost</span>
+                        <div class="bar-fill" id="costSensitivity" style="width: 0%"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Stakeholder Impact -->
+              <div class="stakeholder-impact">
+                <div class="stakeholder-header">
+                  <i class="fas fa-users"></i>
+                  <h4>Stakeholder Impact</h4>
+                </div>
+                <div class="stakeholder-content" id="stakeholderContent">
+                  <div class="stakeholder-grid">
+                    <div class="stakeholder-item">
+                      <div class="stakeholder-icon">
+                        <i class="fas fa-user-friends"></i>
+                      </div>
+                      <div class="stakeholder-info">
+                        <div class="stakeholder-name">Passengers</div>
+                        <div class="stakeholder-impact" id="passengerStakeholderImpact">--</div>
+                      </div>
+                    </div>
+                    <div class="stakeholder-item">
+                      <div class="stakeholder-icon">
+                        <i class="fas fa-hard-hat"></i>
+                      </div>
+                      <div class="stakeholder-info">
+                        <div class="stakeholder-name">Staff</div>
+                        <div class="stakeholder-impact" id="staffStakeholderImpact">--</div>
+                      </div>
+                    </div>
+                    <div class="stakeholder-item">
+                      <div class="stakeholder-icon">
+                        <i class="fas fa-building"></i>
+                      </div>
+                      <div class="stakeholder-info">
+                        <div class="stakeholder-name">Management</div>
+                        <div class="stakeholder-impact" id="managementStakeholderImpact">--</div>
+                      </div>
+                    </div>
+                    <div class="stakeholder-item">
+                      <div class="stakeholder-icon">
+                        <i class="fas fa-leaf"></i>
+                      </div>
+                      <div class="stakeholder-info">
+                        <div class="stakeholder-name">Environment</div>
+                        <div class="stakeholder-impact" id="environmentStakeholderImpact">--</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Action Items -->
+              <div class="action-items">
+                <div class="action-header">
+                  <i class="fas fa-tasks"></i>
+                  <h4>Recommended Actions</h4>
+                </div>
+                <div class="action-list" id="actionList">
+                  <div class="action-item">
+                    <div class="action-priority high">
+                      <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="action-content">
+                      <div class="action-title">Select Scenario Type</div>
+                      <div class="action-description">Choose from available scenario types to begin analysis</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+          <!-- Scenario History -->
+          <div class="card">
+            <h3><i class="fas fa-history"></i> Scenario History</h3>
+            <div class="scenario-history" id="scenarioHistory">
+              <!-- Previous scenarios will be listed here -->
+            </div>
+          </div>
+
+          <!-- Export Options -->
+          <div class="card">
+            <h3><i class="fas fa-download"></i> Export Analysis</h3>
+            <div class="export-options">
+              <button class="btn btn-primary" onclick="exportScenarioReport()">
+                <i class="fas fa-file-pdf"></i> Export PDF Report
+              </button>
+              <button class="btn btn-secondary" onclick="exportScenarioData()">
+                <i class="fas fa-file-csv"></i> Export Data
+              </button>
+              <button class="btn btn-info" onclick="shareScenario()">
+                <i class="fas fa-share"></i> Share Scenario
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="alerts" class="section">
+          <div class="metrics-row" id="alertsMetrics"></div>
+          <div class="card"><h3>Active Alerts</h3><div id="alertsList"></div></div>
+        </section>
+
+        <section id="analytics" class="section">
+          <!-- Time Range Selector -->
+          <div class="card" style="margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+              <h3 style="margin: 0; display: flex; align-items: center; gap: 8px;"><i class="fas fa-calendar-alt"></i> Analytics Period</h3>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn btn-sm" id="analyticsToday" onclick="setAnalyticsPeriod('today')">Today</button>
+                <button class="btn btn-sm" id="analyticsWeek" onclick="setAnalyticsPeriod('week')">This Week</button>
+                <button class="btn btn-sm btn-primary" id="analyticsMonth" onclick="setAnalyticsPeriod('month')">This Month</button>
+                <button class="btn btn-sm" id="analyticsYear" onclick="setAnalyticsPeriod('year')">This Year</button>
+              </div>
+              <div style="margin-left: auto; display: flex; gap: 10px;">
+                <button class="btn btn-sm" onclick="exportAnalyticsData()" title="Export Analytics Data">
+                  <i class="fas fa-download"></i> Export
+                </button>
+                <button class="btn btn-sm" onclick="refreshAnalytics()" title="Refresh Data">
+                  <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Enhanced Metrics Row -->
+          <div class="metrics-row" id="analyticsMetrics"></div>
+          
+          <!-- Comparison Section -->
+          <div class="card" style="margin-bottom: 20px;">
+            <h3><i class="fas fa-chart-line"></i> Performance Comparison</h3>
+            <div id="comparisonMetrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+              <!-- Comparison metrics will be populated here -->
+            </div>
+          </div>
+
+          <!-- Health Cards Row -->
+          <div class="cards-row">
+            <div class="card">
+              <h3><i class="fas fa-heartbeat"></i> Health Distribution</h3>
+              <canvas id="healthChart" height="120"></canvas>
+            </div>
+            <div class="card">
+              <h3><i class="fas fa-server"></i> System Health</h3>
+              <div class="system-health-content">
+                <div class="health-summary">
+                  <div class="health-metric">
+                    <div class="metric-icon">
+                      <i class="fas fa-server"></i>
+                    </div>
+                    <div class="metric-content">
+                      <span class="metric-label">System Status</span>
+                      <span class="metric-value" id="systemStatus">Operational</span>
+                    </div>
+                  </div>
+                  <div class="health-metric">
+                    <div class="metric-icon">
+                      <i class="fas fa-database"></i>
+                    </div>
+                    <div class="metric-content">
+                      <span class="metric-label">Data Quality</span>
+                      <span class="metric-value" id="dataQuality">98%</span>
+                    </div>
+                  </div>
+                  <div class="health-metric">
+                    <div class="metric-icon">
+                      <i class="fas fa-robot"></i>
+                    </div>
+                    <div class="metric-content">
+                      <span class="metric-label">AI Model Health</span>
+                      <span class="metric-value" id="aiModelHealth">94%</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="health-monitoring">
+                  <div class="monitor-item">
+                    <div class="monitor-header">
+                      <span class="monitor-label">API Response Time</span>
+                      <span class="monitor-status healthy">Healthy</span>
+                    </div>
+                    <div class="monitor-details">
+                      <span class="monitor-value">45ms</span>
+                      <span class="monitor-trend positive">-12%</span>
+                    </div>
+                  </div>
+                  <div class="monitor-item">
+                    <div class="monitor-header">
+                      <span class="monitor-label">Memory Usage</span>
+                      <span class="monitor-status warning">Warning</span>
+                    </div>
+                    <div class="monitor-details">
+                      <span class="monitor-value">78%</span>
+                      <span class="monitor-trend negative">+5%</span>
+                    </div>
+                  </div>
+                  <div class="monitor-item">
+                    <div class="monitor-header">
+                      <span class="monitor-label">CPU Utilization</span>
+                      <span class="monitor-status healthy">Healthy</span>
+                    </div>
+                    <div class="monitor-details">
+                      <span class="monitor-value">34%</span>
+                      <span class="monitor-trend positive">-3%</span>
+                    </div>
+                  </div>
+                  <div class="monitor-item">
+                    <div class="monitor-header">
+                      <span class="monitor-label">Active Connections</span>
+                      <span class="monitor-status healthy">Healthy</span>
+                    </div>
+                    <div class="monitor-details">
+                      <span class="monitor-value">127</span>
+                      <span class="monitor-trend positive">+8%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Advanced Analytics Row -->
+          <div class="cards-row">
+            <div class="card">
+              <h3><i class="fas fa-trending-up"></i> Performance Trends</h3>
+              <canvas id="performanceTrendsChart" height="200"></canvas>
+            </div>
+            <div class="card">
+              <h3><i class="fas fa-clock"></i> Operational Efficiency</h3>
+              <canvas id="efficiencyChart" height="200"></canvas>
+            </div>
+          </div>
+
+          <!-- Detailed Analytics Row -->
+          <div class="cards-row">
+            <div class="card">
+              <h3><i class="fas fa-train"></i> Fleet Analytics</h3>
+              <div id="fleetAnalyticsDetails">
+                <!-- Fleet analytics details will be populated here -->
+              </div>
+            </div>
+            <div class="card">
+              <h3><i class="fas fa-exclamation-triangle"></i> Alert Analytics</h3>
+              <div id="alertAnalyticsDetails">
+                <!-- Alert analytics details will be populated here -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Predictive Analytics -->
+          <div class="card" style="margin-top: 20px;">
+            <h3><i class="fas fa-crystal-ball"></i> Predictive Insights</h3>
+            <div id="predictiveInsights" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 15px;">
+              <!-- Predictive insights will be populated here -->
+            </div>
+          </div>
+        </section>
+
+        <section id="maps" class="section">
+          <!-- Kochi Metro Interactive Map -->
+          <div class="metro-map-container">
+            <!-- Header -->
+            <div class="metro-header">
+              <h2><i class="fas fa-subway"></i> Kochi Metro Interactive Map</h2>
+              <p class="metro-subtitle">Explore stations, plan routes, and discover Kochi's metro network</p>
+            </div>
+
+            <!-- Control Panel -->
+            <div class="metro-control-panel">
+              <div class="metro-controls-row">
+                <div class="metro-control-group">
+                  <label for="startStation"><i class="fas fa-map-marker-alt"></i> From Station</label>
+                  <select id="startStation">
+                    <option value="">Select starting station</option>
+                  </select>
+                </div>
+                <div class="metro-control-group">
+                  <label for="endStation"><i class="fas fa-flag-checkered"></i> To Station</label>
+                  <select id="endStation">
+                    <option value="">Select destination station</option>
+                  </select>
+                </div>
+                <div class="metro-control-group">
+                  <label for="searchStation"><i class="fas fa-search"></i> Search Station</label>
+                  <input type="text" id="searchStation" placeholder="Type station name...">
+                </div>
+                <button class="metro-btn" id="planRoute">
+                  <i class="fas fa-route"></i> Plan Route
+                </button>
+                <button class="metro-btn metro-btn-secondary" id="clearRoute">
+                  <i class="fas fa-times"></i> Clear Route
+                </button>
+                <div class="metro-control-group">
+                  <label for="viewMode"><i class="fas fa-eye"></i> View Mode</label>
+                  <select id="viewMode">
+                    <option value="both">Map & Metro Line</option>
+                    <option value="map">Map Only</option>
+                    <option value="metro">Metro Line Only</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Map Container -->
+            <div class="metro-map-container-inner" id="mapContainer">
+              <div id="metroMap"></div>
+              <div class="metro-map-overlay">
+                <i class="fas fa-info-circle"></i> Click stations to explore
+              </div>
+            </div>
+
+            <!-- Metro Line Container -->
+            <div class="metro-line-container" id="metroContainer">
+              <div class="metro-track" id="track">
+                <svg id="connector" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="metroGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" style="stop-color:#00bfa5;stop-opacity:1" />
+                      <stop offset="50%" style="stop-color:#26d0ce;stop-opacity:1" />
+                      <stop offset="100%" style="stop-color:#00bfa5;stop-opacity:1" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="metro-info-panel" id="info">
+              <h3 id="info-title"><i class="fas fa-info-circle"></i> Station Information</h3>
+              <div id="info-text">Click a station to view detailed information.</div>
+            </div>
+
+            <!-- Tooltip -->
+            <div class="metro-tooltip" id="tooltip"></div>
+          </div>
+        </section>
+
+        <section id="timetable" class="section">
+          <!-- AI-Powered Timetable Management -->
+          <div class="timetable-header">
+            <h2><i class="fas fa-robot"></i> 🤖 AI-Powered Operational Timetable</h2>
+            <div class="timetable-controls">
+              <button id="refreshTimetable" class="btn btn-secondary" style="display: none;">
+                <i class="fas fa-sync-alt"></i> Refresh Data
+              </button>
+            </div>
+          </div>
+
+          <!-- Main Content Layout -->
+          <div class="timetable-layout">
+            <!-- Left Content Area -->
+            <div class="timetable-main-content">
+              <!-- Loading State -->
+              <div id="timetableLoading" class="loading-state" style="display: none;">
+                <div class="loading-spinner"></div>
+                <p>Generating AI-optimized timetable...</p>
+              </div>
+
+              <!-- Results Container -->
+              <div id="timetableResults" style="display: none;">
+                <!-- Combined Summary and Efficiency Metrics -->
+                <div class="card">
+                  <h3><i class="fas fa-chart-bar"></i> 📊 Optimization Summary & Efficiency Metrics</h3>
+                  <div class="combined-metrics">
+                    <div class="metrics-section">
+                      <h4><i class="fas fa-chart-bar"></i> Summary</h4>
+                      <div class="metrics-row" id="timetableSummary"></div>
+                    </div>
+                    <div class="metrics-section">
+                      <h4><i class="fas fa-bolt"></i> Efficiency</h4>
+                      <div class="metrics-row" id="efficiencyMetrics"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- AI Recommendations -->
+                <div class="card">
+                  <h3><i class="fas fa-lightbulb"></i> 💡 AI Recommendations<div class="ai-info-button card-context" data-reasoning-key="recommendation-engine"><span class="ai-tooltip">AI generates intelligent recommendations based on timetable optimization algorithms and operational priorities.</span></div></h3>
+                  <div id="aiRecommendations"></div>
+                </div>
+
+                <!-- Timetable Table -->
+                <div class="card">
+                  <h3><i class="fas fa-table"></i> 📅 Detailed Timetable</h3>
+                  
+                  <!-- Filters -->
+                  <div class="filter-controls">
+                    <div class="filter-group">
+                      <label>Filter by Route</label>
+                      <select id="routeFilter">
+                        <option value="all">All Routes</option>
+                        <option value="Aluva-Edappally">Aluva-Edappally</option>
+                        <option value="Edappally-Kakkanad">Edappally-Kakkanad</option>
+                        <option value="Kakkanad-Petta">Kakkanad-Petta</option>
+                        <option value="Petta-Aluva">Petta-Aluva</option>
+                      </select>
+                    </div>
+                    <div class="filter-group">
+                      <label>Filter by Depot</label>
+                      <select id="depotFilterTimetable">
+                        <option value="all">All Depots</option>
+                        <option value="Kakkanad Depot">Kakkanad Depot</option>
+                        <option value="Muttom Yard">Muttom Yard</option>
+                      </select>
+                    </div>
+                    <div class="filter-group">
+                      <label>Minimum Health Score</label>
+                      <input type="range" id="minHealthFilter" min="0" max="100" step="5" value="0">
+                      <span id="minHealthValue">0</span>
+                    </div>
+                    <div class="filter-group">
+                      <label>&nbsp;</label>
+                      <button id="clearTimetableFilters" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> Clear Filters
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <div class="table-container">
+                    <table id="timetableTable" class="performance-table">
+                      <thead>
+                        <tr>
+                          <th>Train ID</th>
+                          <th>Time Slot</th>
+                          <th>Health Score</th>
+                          <th>Capacity</th>
+                          <th>Route</th>
+                          <th>Depot</th>
+                          <th>Utilization</th>
+                          <th>Peak Status</th>
+                          <th>Efficiency</th>
+                        </tr>
+                      </thead>
+                      <tbody id="timetableTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Charts Container -->
+                <div class="charts-container">
+                  <div class="card">
+                    <h3><i class="fas fa-chart-pie"></i> Health Score Distribution</h3>
+                    <canvas id="healthDistributionChart" height="300"></canvas>
+                  </div>
+                  <div class="card">
+                    <h3><i class="fas fa-chart-line"></i> Capacity vs Demand</h3>
+                    <canvas id="capacityDemandChart" height="300"></canvas>
+                  </div>
+                </div>
+
+                <!-- Visual Schedule -->
+                <div class="card">
+                  <h3><i class="fas fa-calendar-alt"></i> 📊 Visual Schedule</h3>
+                  <div id="ganttChart" class="gantt-container"></div>
+                </div>
+
+                <!-- Export Options -->
+                <div class="card">
+                  <h3><i class="fas fa-download"></i> 📄 Export Options</h3>
+                  <div class="export-buttons">
+                    <button id="exportCSV" class="btn btn-secondary">
+                      <i class="fas fa-file-csv"></i> Export Timetable CSV
+                    </button>
+                    <button id="exportReport" class="btn btn-secondary">
+                      <i class="fas fa-file-alt"></i> Export Optimization Report
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Welcome State -->
+              <div id="timetableWelcome" class="welcome-state">
+                <div class="card">
+                  <h3><i class="fas fa-info-circle"></i> Welcome to AI Timetable Optimization</h3>
+                  <p>Use the configuration panel to generate an AI-optimized timetable</p>
+                  
+                  <div class="features-grid">
+                    <div class="feature-item">
+                      <h4><i class="fas fa-heartbeat"></i> Health-Based Selection</h4>
+                      <p>Prioritizes trains with better fitness certificates and lower maintenance needs</p>
+                    </div>
+                    <div class="feature-item">
+                      <h4><i class="fas fa-chart-line"></i> Demand Prediction</h4>
+                      <p>Uses historical passenger data to predict demand for each time slot</p>
+                    </div>
+                    <div class="feature-item">
+                      <h4><i class="fas fa-clock"></i> Peak Hour Optimization</h4>
+                      <p>Automatically increases capacity during rush hours</p>
+                    </div>
+                    <div class="feature-item">
+                      <h4><i class="fas fa-balance-scale"></i> Route Balancing</h4>
+                      <p>Distributes trains evenly across routes based on depot locations</p>
+                    </div>
+                    <div class="feature-item">
+                      <h4><i class="fas fa-wrench"></i> Maintenance Scheduling</h4>
+                      <p>Considers maintenance constraints and job card priorities</p>
+                    </div>
+                    <div class="feature-item">
+                      <h4><i class="fas fa-leaf"></i> Energy Efficiency</h4>
+                      <p>Optimizes for reduced energy consumption and operational costs</p>
+                    </div>
+                  </div>
+
+                  <div class="benefits-section">
+                    <h4>📈 Expected Benefits</h4>
+                    <ul class="benefits-list">
+                      <li><strong>15-25% improvement</strong> in passenger capacity utilization</li>
+                      <li><strong>20-30% reduction</strong> in maintenance-related delays</li>
+                      <li><strong>10-15% decrease</strong> in energy consumption</li>
+                      <li><strong>Better reliability</strong> through health-based train selection</li>
+                      <li><strong>Optimized resource allocation</strong> across routes and time slots</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Configuration Panel -->
+            <div class="timetable-config-sidebar">
+              <div class="card config-card">
+                <h3><i class="fas fa-cog"></i> Configuration</h3>
+                <div class="config-form">
+                  <div class="config-item">
+                    <label for="maxTrains">Max Trains/Slot</label>
+                    <input type="number" id="maxTrains" min="5" max="20" value="12">
+                  </div>
+                  <div class="config-item">
+                    <label for="minTrains">Min Trains/Slot</label>
+                    <input type="number" id="minTrains" min="2" max="10" value="4">
+                  </div>
+                  <div class="config-item">
+                    <label for="peakMultiplier">Peak Hour Multiplier</label>
+                    <input type="range" id="peakMultiplier" min="1.0" max="2.5" step="0.1" value="1.8">
+                    <span class="range-value">1.8</span>
+                  </div>
+                  <div class="config-item">
+                    <label for="maintenanceBuffer">Maintenance Buffer</label>
+                    <input type="range" id="maintenanceBuffer" min="0.05" max="0.25" step="0.05" value="0.15">
+                    <span class="range-value">0.15</span>
+                  </div>
+                  <button id="generateTimetable" class="btn btn-primary generate-btn">
+                    <i class="fas fa-rocket"></i> 🚀 Generate AI Timetable
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="passenger-demand" class="section">
+          <div class="metrics-row" id="demandMetrics"></div>
+          <div class="card"><h3>Passenger Demand Analysis</h3><canvas id="demandChart" height="220"></canvas></div>
+        </section>
+
+        <section id="train-tracking" class="section">
+          <div class="metrics-row" id="trackingMetrics"></div>
+          <div class="card"><h3>Real-time Train Tracking</h3><div id="trackingList"></div></div>
+        </section>
+
+        <section id="maximo" class="section">
+          <div class="section-header">
+            <h2><i class="fas fa-cogs"></i> 🔧 IBM Maximo Integration & Asset Management</h2>
+          </div>
+          
+          <!-- System Overview Metrics -->
+          <div class="metrics-row" id="maximoMetrics"></div>
+          
+          <!-- Work Orders Dashboard -->
+          <div class="cards-row">
+            <div class="card">
+              <h3><i class="fas fa-clipboard-list"></i> 📋 Active Work Orders</h3>
+              <div id="workOrdersList"></div>
+            </div>
+            <div class="card">
+              <h3><i class="fas fa-chart-pie"></i> 📊 Asset Health Status</h3>
+              <canvas id="assetHealthChart" height="200"></canvas>
+            </div>
+          </div>
+          
+          <!-- Asset Management Grid -->
+          <div class="card">
+            <h3><i class="fas fa-tools"></i> 🛠️ Asset Management Dashboard</h3>
+            <div class="filter-controls">
+              <div class="filter-group">
+                <label>Filter by Asset Type</label>
+                <select id="assetTypeFilter">
+                  <option value="all">All Assets</option>
+                  <option value="trains">Trains</option>
+                  <option value="stations">Stations</option>
+                  <option value="signals">Signals</option>
+                  <option value="power">Power Systems</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label>Filter by Status</label>
+                <select id="assetStatusFilter">
+                  <option value="all">All Status</option>
+                  <option value="operational">Operational</option>
+                  <option value="maintenance">Under Maintenance</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label>&nbsp;</label>
+                <button id="refreshMaximoData" class="btn btn-primary">
+                  <i class="fas fa-sync-alt"></i> Refresh Data
+                </button>
+              </div>
+            </div>
+            <div id="assetManagementTable" class="table-container"></div>
+          </div>
+          
+          <!-- Maintenance Schedule -->
+          <div class="card">
+            <h3><i class="fas fa-calendar-alt"></i> 📅 Maintenance Schedule</h3>
+            <canvas id="maintenanceScheduleChart" height="250"></canvas>
+          </div>
+          
+          <!-- AI Recommendations -->
+          <div class="card">
+            <h3><i class="fas fa-brain"></i> 🤖 AI-Powered Recommendations<div class="ai-info-button card-context" data-reasoning-key="maximo-integration"><span class="ai-tooltip">Predictive models identify maintenance priorities by analyzing IBM Maximo work order history and asset condition data.</span></div></h3>
+            <div id="maximoRecs"></div>
+          </div>
+        </section>
+
+        <section id="maintenance" class="section">
+          <!-- Maintenance Header -->
+          <div class="section-header">
+            <h2><i class="fas fa-wrench"></i> 🔧 Predictive Maintenance & Analytics Dashboard</h2>
+          </div>
+
+          <!-- Summary Metrics -->
+          <div class="metrics-row" id="maintenanceMetrics">
+            <!-- Metrics will be populated here -->
+          </div>
+
+          <!-- Charts Row - Side by Side Layout -->
+          <div class="charts-row">
+            <!-- Maintenance Risk Distribution -->
+            <div class="card">
+              <h3><i class="fas fa-chart-bar"></i> 📊 Risk Distribution</h3>
+              <div class="chart-container">
+                <canvas id="riskDistributionChart" height="250"></canvas>
+              </div>
+            </div>
+
+            <!-- Maintenance Cost Trends -->
+            <div class="card">
+              <h3><i class="fas fa-dollar-sign"></i> 💰 Cost Trends</h3>
+              <div class="chart-container">
+                <canvas id="costTrendsChart" height="250"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Maintenance Schedule Table -->
+          <div class="card">
+            <h3><i class="fas fa-calendar-alt"></i> 📅 Maintenance Schedule</h3>
+            <div class="table-container">
+              <table class="maintenance-table" id="maintenanceScheduleTable">
+                <thead>
+                  <tr>
+                    <th>Trainset ID</th>
+                    <th>Risk Score</th>
+                    <th>Days Until Maintenance</th>
+                    <th>Predicted Cost</th>
+                    <th>Severity Level</th>
+                    <th>Severity Probability</th>
+                    <th>Recommended Action</th>
+                    <th>Priority</th>
+                    <th>Confidence</th>
+                  </tr>
+                </thead>
+                <tbody id="maintenanceScheduleBody">
+                  <!-- Table data will be populated here -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Analytics Row - Side by Side Layout -->
+          <div class="charts-row">
+            <!-- Severity Analysis -->
+            <div class="card">
+              <h3><i class="fas fa-chart-line"></i> 📈 Severity Analysis</h3>
+              <div class="chart-container">
+                <canvas id="severityChart" height="250"></canvas>
+              </div>
+            </div>
+
+            <!-- Maintenance Type Distribution -->
+            <div class="card">
+              <h3><i class="fas fa-tachometer-alt"></i> ⚡ Maintenance Types</h3>
+              <div class="chart-container">
+                <canvas id="maintenanceTypeChart" height="250"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Completion Rates and Individual Analysis -->
+          <div class="charts-row">
+            <!-- Completion Rates -->
+            <div class="card">
+              <h3><i class="fas fa-check-circle"></i> ✅ Completion Rates</h3>
+              <div class="chart-container">
+                <canvas id="completionRatesChart" height="250"></canvas>
+              </div>
+            </div>
+
+            <!-- Individual Trainset Analysis -->
+            <div class="card">
+              <h3><i class="fas fa-search"></i> 🔍 Trainset Analysis</h3>
+              <div class="trainset-selector">
+                <label>Select Trainset:</label>
+                <select id="trainsetSelector">
+                  <option value="">Choose a trainset...</option>
+                </select>
+              </div>
+              <div id="trainsetAnalysis" class="trainset-analysis">
+                <!-- Individual analysis will be populated here -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Analytics Metrics (Compact) -->
+          <div class="card">
+            <h3><i class="fas fa-chart-bar"></i> 📊 Analytics Metrics</h3>
+            <div class="analytics-metrics-grid" id="analyticsMetrics">
+              <!-- Analytics metrics will be populated here -->
+            </div>
+          </div>
+
+          <!-- Export Section -->
+          <div class="export-section">
+            <button class="btn-primary" onclick="exportMaintenanceReport()">
+              <i class="fas fa-download"></i> 📤 Export Maintenance Report
+            </button>
+          </div>
+        </section>
+
+        <!-- AI-Powered Bay Management Section -->
+        <section id="bay-management" class="section">
+          <!-- Depot Selection Screen -->
+          <div id="depot-selection" class="depot-selection-screen">
+            <div class="depot-selection-card">
+              <h2><i class="fas fa-building"></i> Select Depot</h2>
+              <p>Choose a depot to view its bay management system</p>
+              <div class="depot-options">
+                <div class="depot-option" onclick="selectDepot('Kakkanad Depot')">
+                  <div class="depot-icon">
+                    <i class="fas fa-warehouse"></i>
+                  </div>
+                  <div class="depot-info">
+                    <h3>Kakkanad Depot</h3>
+                    <p>32 bays • Line 1 • Operational</p>
+                    <div class="depot-status operational">Operational</div>
+                  </div>
+                </div>
+                <div class="depot-option" onclick="selectDepot('Muttom Yard')">
+                  <div class="depot-icon">
+                    <i class="fas fa-warehouse"></i>
+                  </div>
+                  <div class="depot-info">
+                    <h3>Muttom Yard</h3>
+                    <p>16 bays • Line 1 • Operational</p>
+                    <div class="depot-status operational">Operational</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bay Management Dashboard (Hidden Initially) -->
+          <div id="bay-management-dashboard" class="bay-management-dashboard" style="display: none;">
+            <div class="section-header">
+              <h2><i class="fas fa-robot"></i> AI-Powered Bay Management System</h2>
+              <div class="section-actions">
+                <div class="selected-depot">
+                  <span id="selectedDepotName">Kakkanad Depot</span>
+                  <button class="btn btn-sm btn-outline" onclick="changeDepot()">
+                    <i class="fas fa-exchange-alt"></i> Change Depot
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bay Management Content -->
+            <div id="bay-management-content">
+              <!-- Depot Details Section -->
+              <div class="depot-details-section">
+                <div class="depot-info-card">
+                  <div class="depot-header">
+                    <h3 id="depotTitle">Kakkanad Depot</h3>
+                    <div class="depot-status-badge" id="depotStatus">Operational</div>
+                  </div>
+                  <div class="depot-metrics">
+                    <div class="depot-metric">
+                      <span class="metric-label">Total Bays</span>
+                      <span class="metric-value" id="totalBays">25</span>
+                    </div>
+                    <div class="depot-metric">
+                      <span class="metric-label">Area</span>
+                      <span class="metric-value" id="depotArea">30-35 acres</span>
+                    </div>
+                    <div class="depot-metric">
+                      <span class="metric-label">Capacity</span>
+                      <span class="metric-value" id="depotCapacity">16 rakes (4-car)</span>
+                    </div>
+                    <div class="depot-metric">
+                      <span class="metric-label">Location</span>
+                      <span class="metric-value" id="depotLocation">Phase-II Infopark</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- First Row: Key Metrics -->
+              <div class="metrics-row">
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <i class="fas fa-route"></i>
+                    <h4>Shunting Distance</h4>
+                  </div>
+                  <div class="metric-content">
+                    <span class="metric-value" id="shuntingDistance">0.4-0.8 km</span>
+                    <span class="metric-trend positive">Optimized</span>
+                  </div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <i class="fas fa-clock"></i>
+                    <h4>Timeout Time</h4>
+                  </div>
+                  <div class="metric-content">
+                    <span class="metric-value" id="timeoutTime">5-10 min</span>
+                    <span class="metric-trend positive">-50%</span>
+                  </div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <i class="fas fa-chart-line"></i>
+                    <h4>Efficiency</h4>
+                  </div>
+                  <div class="metric-content">
+                    <span class="metric-value" id="efficiency">90-95%</span>
+                    <span class="metric-trend positive">+10%</span>
+                  </div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <i class="fas fa-bolt"></i>
+                    <h4>Electricity Savings</h4>
+                  </div>
+                  <div class="metric-content">
+                    <span class="metric-value" id="electricitySavings">15-20%</span>
+                    <span class="metric-trend positive">+5%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Second Row: Bay Status Overview -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-map-marker-alt"></i> Bay Status Overview</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>Live Status</span>
+                    </div>
+                  </div>
+                  <div class="bay-status-overview" id="bayStatusOverview">
+                    <div class="status-summary">
+                      <div class="status-item available">
+                        <span class="status-icon">🟢</span>
+                        <span class="status-count" id="availableBays">0</span>
+                        <span class="status-label">Available</span>
+                      </div>
+                      <div class="status-item occupied">
+                        <span class="status-icon">🔴</span>
+                        <span class="status-count" id="occupiedBays">0</span>
+                        <span class="status-label">Occupied</span>
+                      </div>
+                      <div class="status-item maintenance">
+                        <span class="status-icon">🟡</span>
+                        <span class="status-count" id="maintenanceBays">0</span>
+                        <span class="status-label">Maintenance</span>
+                      </div>
+                      <div class="status-item wash">
+                        <span class="status-icon">🔵</span>
+                        <span class="status-count" id="washBays">0</span>
+                        <span class="status-label">Wash</span>
+                      </div>
+                    </div>
+                    <div class="bay-list" id="bayList">
+                      <!-- Bay list will be populated by JavaScript -->
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Third Row: Bay Layout & Optimization -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-th"></i> Bay Layout Visualization</h3>
+                  </div>
+                  <div class="bay-layout-container">
+                    <div id="bayLayoutGrid" class="bay-layout-grid">
+                      <!-- Bay layout will be dynamically generated -->
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-magic"></i> Optimization Results</h3>
+                  </div>
+                  <div class="optimization-results">
+                    <div class="optimization-metric">
+                      <span class="metric-label">Bay Utilization</span>
+                      <span class="metric-value" id="bayUtilization">85%</span>
+                    </div>
+                    <div class="optimization-metric">
+                      <span class="metric-label">Time Saved</span>
+                      <span class="metric-value" id="timeSaved">2.3h</span>
+                    </div>
+                    <div class="optimization-metric">
+                      <span class="metric-label">Cost Reduction</span>
+                      <span class="metric-value" id="costReduction">12%</span>
+                    </div>
+                    <div class="optimization-list">
+                      <div class="optimization-item">
+                        <span class="optimization-title">Route Optimization</span>
+                        <span class="optimization-status completed">Completed</span>
+                      </div>
+                      <div class="optimization-item">
+                        <span class="optimization-title">Bay Assignment</span>
+                        <span class="optimization-status in-progress">In Progress</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fourth Row: Shunting Routes & Active Conflicts -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-route"></i> Shunting Routes</h3>
+                  </div>
+                  <div class="shunting-routes">
+                    <div class="route-summary">
+                      <div class="route-metric">
+                        <span class="metric-label">Primary Route</span>
+                        <span class="metric-value" id="primaryRoute">HT01 → S01-S16</span>
+                      </div>
+                      <div class="route-metric">
+                        <span class="metric-label">Secondary Route</span>
+                        <span class="metric-value" id="secondaryRoute">HT01 → M01-M04</span>
+                      </div>
+                    </div>
+                    <div class="route-visualization">
+                      <div id="routeMap" class="route-map">
+                        <div class="route-placeholder">
+                          <i class="fas fa-route" style="font-size: 2rem; color: #ccc; margin-bottom: 10px;"></i>
+                          <p style="color: #666; margin: 0;">Route visualization will appear here</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Active Conflicts</h3>
+                  </div>
+                  <div class="conflicts-dashboard">
+                    <div class="conflict-summary">
+                      <div class="conflict-metric">
+                        <span class="metric-label">High Priority</span>
+                        <span class="metric-value high" id="highPriorityConflicts">2</span>
+                      </div>
+                      <div class="conflict-metric">
+                        <span class="metric-label">Medium Priority</span>
+                        <span class="metric-value medium" id="mediumPriorityConflicts">3</span>
+                      </div>
+                      <div class="conflict-metric">
+                        <span class="metric-label">Low Priority</span>
+                        <span class="metric-value low" id="lowPriorityConflicts">1</span>
+                      </div>
+                    </div>
+                    <div class="conflict-list">
+                      <div class="conflict-item high">
+                        <span class="conflict-id">KMRL-005</span>
+                        <span class="conflict-type">Maintenance Overlap</span>
+                        <span class="conflict-status in-progress">In Progress</span>
+                      </div>
+                      <div class="conflict-item medium">
+                        <span class="conflict-id">KMRL-010</span>
+                        <span class="conflict-type">Bay Assignment</span>
+                        <span class="conflict-status open">Open</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fifth Row: AI-Powered Insights -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-robot"></i> AI Predictive Insights</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>AI Active</span>
+                    </div>
+                  </div>
+                  <div class="predictive-insights" id="aiPredictiveInsights">
+                    <div class="insight-item">
+                      <div class="insight-header">
+                        <span class="insight-label">Maintenance Prediction</span>
+                        <span class="insight-confidence">87%</span>
+                      </div>
+                      <div class="insight-details">
+                        <span class="insight-desc">KMRL-007 requires attention in 3 days</span>
+                        <span class="insight-trend warning">+5%</span>
+                      </div>
+                    </div>
+                    <div class="insight-item">
+                      <div class="insight-header">
+                        <span class="insight-label">Demand Forecast</span>
+                        <span class="insight-confidence">92%</span>
+                      </div>
+                      <div class="insight-details">
+                        <span class="insight-desc">Peak demand expected at 8:30 AM</span>
+                        <span class="insight-trend positive">+12%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-brain"></i> AI Recommendations</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>ML Active</span>
+                    </div>
+                  </div>
+                  <div class="operational-insights" id="aiRecommendations">
+                    <div class="insight-metric">
+                      <span class="metric-label">AI Confidence<div class="ai-info-button metric-context" data-reasoning-key="optimization-score"><span class="ai-tooltip">Composite score calculated using machine learning models evaluating efficiency, cost-effectiveness, and reliability.</span></div></span>
+                      <span class="metric-value" id="aiConfidence">94%</span>
+                    </div>
+                    <div class="insight-metric">
+                      <span class="metric-label">Optimization Score<div class="ai-info-button metric-context" data-reasoning-key="optimal-solution"><span class="ai-tooltip">Machine learning selects the best solution based on multiple objectives including efficiency, cost, and reliability.</span></div></span>
+                      <span class="metric-value positive" id="optimizationScore">+8.7%</span>
+                    </div>
+                    <div class="operational-recommendations" id="aiRecommendationsList">
+                      <div class="recommendation-item">
+                        <i class="fas fa-robot"></i>
+                        <span>AI suggests optimizing bay assignments for morning peak</span>
+                      </div>
+                      <div class="recommendation-item">
+                        <i class="fas fa-brain"></i>
+                        <span>ML predicts 15% shunting distance reduction</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sixth Row: AI Prediction Engine -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-chart-line"></i> Bay Utilization Prediction</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>AI Active</span>
+                    </div>
+                  </div>
+                  <div class="ai-prediction-card" id="bayUtilizationPrediction">
+                    <div class="prediction-metrics">
+                      <div class="prediction-metric">
+                        <span class="metric-label">Current Utilization</span>
+                        <span class="metric-value" id="currentUtilizationPred">78%</span>
+                      </div>
+                      <div class="prediction-metric">
+                        <span class="metric-label">Predicted (24h)</span>
+                        <span class="metric-value" id="predictedUtilization">85%</span>
+                      </div>
+                      <div class="prediction-metric">
+                        <span class="metric-label">Confidence</span>
+                        <span class="metric-value" id="utilizationConfidence">92%</span>
+                      </div>
+                    </div>
+                    <div class="prediction-chart">
+                      <canvas id="utilizationPredictionChart" width="300" height="150"></canvas>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-trending-up"></i> Efficiency Trend Analysis</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>ML Active</span>
+                    </div>
+                  </div>
+                  <div class="efficiency-trend-card" id="efficiencyTrendAnalysis">
+                    <div class="trend-metrics">
+                      <div class="trend-metric">
+                        <span class="metric-label">Current Efficiency</span>
+                        <span class="metric-value" id="currentEfficiency">87.3%</span>
+                      </div>
+                      <div class="trend-metric">
+                        <span class="metric-label">Trend (7d)</span>
+                        <span class="metric-value positive" id="efficiencyTrend">+2.4%</span>
+                      </div>
+                      <div class="trend-metric">
+                        <span class="metric-label">Forecast (30d)</span>
+                        <span class="metric-value" id="efficiencyForecast">89.1%</span>
+                      </div>
+                    </div>
+                    <div class="trend-chart">
+                      <canvas id="efficiencyTrendChart" width="300" height="150"></canvas>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Seventh Row: AI Shunting Optimizer & Recommendation Engine -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-route"></i> AI Shunting Optimizer</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>Optimizing</span>
+                    </div>
+                  </div>
+                  <div class="shunting-optimizer-card" id="shuntingOptimizer">
+                    <div class="optimization-metrics">
+                      <div class="optimization-metric">
+                        <span class="metric-label">Current Distance</span>
+                        <span class="metric-value" id="currentDistance">1.2 km</span>
+                      </div>
+                      <div class="optimization-metric">
+                        <span class="metric-label">Optimized Distance</span>
+                        <span class="metric-value positive" id="optimizedDistance">0.8 km</span>
+                      </div>
+                      <div class="optimization-metric">
+                        <span class="metric-label">Time Saved</span>
+                        <span class="metric-value positive" id="timeSaved">15 min</span>
+                      </div>
+                    </div>
+                    <div class="optimization-actions">
+                      <button class="btn btn-primary" onclick="runShuntingOptimization()">
+                        <i class="fas fa-magic"></i> Optimize Routes
+                      </button>
+                      <button class="btn btn-secondary" onclick="viewOptimizationDetails()">
+                        <i class="fas fa-info-circle"></i> Details
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-lightbulb"></i> AI Recommendation Engine</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>Learning</span>
+                    </div>
+                  </div>
+                  <div class="recommendation-engine-card" id="recommendationEngine">
+                    <div class="recommendations-list" id="aiRecommendationsList">
+                      <div class="recommendation-item">
+                        <div class="recommendation-header">
+                          <span class="recommendation-title">Optimize Bay S01 Assignment</span>
+                          <span class="recommendation-confidence">94%</span>
+                        </div>
+                        <div class="recommendation-desc">Move KMRL-003 to S05 for better efficiency</div>
+                        <div class="recommendation-actions">
+                          <button class="btn btn-sm btn-success" onclick="acceptRecommendation('bay-opt-1')">Accept</button>
+                          <button class="btn btn-sm btn-outline" onclick="rejectRecommendation('bay-opt-1')">Reject</button>
+                        </div>
+                      </div>
+                      <div class="recommendation-item">
+                        <div class="recommendation-header">
+                          <span class="recommendation-title">Schedule Maintenance Window</span>
+                          <span class="recommendation-confidence">87%</span>
+                        </div>
+                        <div class="recommendation-desc">Best time: 2:00-4:00 AM for minimal disruption</div>
+                        <div class="recommendation-actions">
+                          <button class="btn btn-sm btn-success" onclick="acceptRecommendation('maint-1')">Accept</button>
+                          <button class="btn btn-sm btn-outline" onclick="rejectRecommendation('maint-1')">Reject</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Eighth Row: Manual Override Controls -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-user-cog"></i> Manual Override Controls</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>Human Control</span>
+                    </div>
+                  </div>
+                  <div class="manual-override-card" id="manualOverrideControls">
+                    <div class="override-sections">
+                      <div class="override-section">
+                        <h4>Bay Assignment Override</h4>
+                        <div class="override-controls">
+                          <select id="overrideBaySelect" class="form-control">
+                            <option value="">Select Bay</option>
+                          </select>
+                          <select id="overrideTrainSelect" class="form-control">
+                            <option value="">Select Train</option>
+                          </select>
+                          <button class="btn btn-warning" onclick="overrideBayAssignment()">
+                            <i class="fas fa-hand-paper"></i> Override
+                          </button>
+                        </div>
+                      </div>
+                      <div class="override-section">
+                        <h4>AI System Controls</h4>
+                        <div class="override-controls">
+                          <label class="switch">
+                            <input type="checkbox" id="aiAutoMode" checked>
+                            <span class="slider"></span>
+                          </label>
+                          <span class="switch-label">Auto Mode</span>
+                          <button class="btn btn-danger" onclick="emergencyStop()">
+                            <i class="fas fa-stop"></i> Emergency Stop
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ninth Row: Bay Utilization Chart -->
+              <div class="cards-row">
+                <div class="card">
+                  <div class="card-header">
+                    <h3><i class="fas fa-chart-pie"></i> Bay Utilization Chart</h3>
+                    <div class="ai-status-indicator">
+                      <span class="status-dot active"></span>
+                      <span>Real-time</span>
+                    </div>
+                  </div>
+                  <div class="bay-utilization-chart">
+                    <canvas id="bayUtilizationChart" width="300" height="200"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+
+
+
+
+
+            </div>
+
+
+
+
+
+
+
+          </div>
+        </section>
+
+        <section id="energy" class="section">
+          <div class="section-header">
+            <h2><i class="fas fa-bolt"></i> ⚡ Energy Optimization & Management</h2>
+          </div>
+          <div class="metrics-row" id="energyMetrics"></div>
+          <div class="cards-row">
+            <div class="card"><h3>Energy Consumption Analysis</h3><canvas id="energyChart" height="200"></canvas></div>
+            <div class="card"><h3>Cost Optimization</h3><canvas id="costChart" height="200"></canvas></div>
+          </div>
+        </section>
+
+
+
+        <section id="reports" class="section">
+          <div class="metrics-row" id="reportsMetrics"></div>
+          <div class="cards-row">
+            <div class="card"><h3>Available Reports</h3><div id="reportTypes"></div></div>
+            <div class="card"><h3>System Health Report</h3><div id="systemHealth"></div></div>
+          </div>
+          <div class="card" style="margin-top:16px;">
+            <h3>Report Generation</h3>
+            <div class="form-grid">
+              <select id="reportType">
+                <option value="daily_operations">Daily Operations</option>
+                <option value="maintenance_plan">Maintenance Plan</option>
+                <option value="branding_compliance">Branding Compliance</option>
+                <option value="optimization_summary">Optimization Summary</option>
+                <option value="fleet_performance">Fleet Performance</option>
+                <option value="energy_analysis">Energy Analysis</option>
+                <option value="passenger_demand">Passenger Demand</option>
+                <option value="weather_impact">Weather Impact</option>
+                <option value="station_operations">Station Operations</option>
+                <option value="sensor_health">Sensor Health</option>
+                <option value="train_tracking">Train Tracking</option>
+                <option value="executive_summary">Executive Summary</option>
+                <option value="safety_compliance">Safety Compliance</option>
+                <option value="cost_analysis">Cost Analysis</option>
+                <option value="performance_benchmarking">Performance Benchmarking</option>
+                <option value="environmental_impact">Environmental Impact</option>
+                <option value="customer_satisfaction">Customer Satisfaction</option>
+                <option value="regulatory_compliance">Regulatory Compliance</option>
+                <option value="asset_utilization">Asset Utilization</option>
+                <option value="predictive_analytics">Predictive Analytics</option>
+                <option value="risk_assessment">Risk Assessment</option>
+                <option value="operational_efficiency">Operational Efficiency</option>
+                <option value="maintenance_cost_optimization">Maintenance Cost Optimization</option>
+                <option value="fleet_lifecycle_analysis">Fleet Lifecycle Analysis</option>
+                <option value="route_optimization">Route Optimization</option>
+                <option value="capacity_planning">Capacity Planning</option>
+                <option value="incident_analysis">Incident Analysis</option>
+                <option value="kpi_dashboard">KPI Dashboard</option>
+              </select>
+              <button id="generateReport" class="btn">Generate Report</button>
+              <button id="exportReport" class="btn">Export to CSV</button>
+            </div>
+            <div id="reportResult"></div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Metro Map JavaScript -->
+  <script>
+  // ---------------- Enhanced Stations Data with Accurate Coordinates ----------------
+  const STATIONS = [
+    {name:"Aluva",lat:10.110439413440965,lng:76.34942370161305,zone:"North",interchange:false},
+    {name:"Pulinchodu",lat:10.095448805438208,lng:76.34670044417511,zone:"North",interchange:false},
+    {name:"Companypady",lat:10.087781174458641,lng:76.34294168650506,zone:"North",interchange:false},
+    {name:"Ambattukavu",lat:10.07944961199903,lng:76.33891085745864,zone:"North",interchange:false},
+    {name:"Muttom",lat:10.072891242372583,lng:76.33373927116497,zone:"North",interchange:true},
+    {name:"Kalamassery",lat:10.058919514529066,lng:76.32202081534008,zone:"North",interchange:false},
+    {name:"Cochin University",lat:10.046942979239041,lng:76.31818927116497,zone:"Central",interchange:false},
+    {name:"Pathadipalam",lat:10.036397828508669,lng:76.31433965582491,zone:"Central",interchange:false},
+    {name:"Edapally",lat:10.02545317027257,lng:76.30836409999998,zone:"Central",interchange:true},
+    {name:"Changampuzha Park",lat:10.015425972189604,lng:76.30236574232994,zone:"Central",interchange:false},
+    {name:"Palarivattom",lat:10.00648521885068,lng:76.30485632883499,zone:"Central",interchange:false},
+    {name:"JLN Stadium",lat:10.000500755327954,lng:76.29918515661083,zone:"Central",interchange:false},
+    {name:"Kaloor",lat:9.994789586286766,lng:76.29146611336849,zone:"Central",interchange:true},
+    {name:"Town Hall",lat:9.991405765144714,lng:76.28798837719343,zone:"Central",interchange:false},
+    {name:"M.G Road",lat:9.983661287086843,lng:76.28235490221064,zone:"Central",interchange:true},
+    {name:"Maharaja's College",lat:9.973457600831253,lng:76.28515913068019,zone:"Central",interchange:false},
+    {name:"Ernakulam South",lat:9.96878530518666,lng:76.28934291514221,zone:"South",interchange:true},
+    {name:"Kadavanthra",lat:9.966432038676835,lng:76.29774751349493,zone:"South",interchange:false},
+    {name:"Elamkulam",lat:9.96744497182983,lng:76.30862855767005,zone:"South",interchange:false},
+    {name:"Vyttila",lat:9.96751126966966,lng:76.32038931349493,zone:"South",interchange:true},
+    {name:"Thaikoodam",lat:9.960268244083204,lng:76.32403135753016,zone:"South",interchange:false},
+    {name:"Petta",lat:9.952831551761369,lng:76.33003487104477,zone:"South",interchange:false},
+    {name:"Vadakkekotta",lat:9.952926143185783,lng:76.33989015934219,zone:"South",interchange:false},
+    {name:"SN Junction",lat:9.954791775019478,lng:76.34584289803674,zone:"South",interchange:false},
+    {name:"Tripunithura",lat:9.950688648873271,lng:76.35178161338301,zone:"South",interchange:false}
+  ];
+
+  const STATION_DETAILS = {
+    "Aluva": {"Tourist Attractions":"Near Periyar River, Aluva Market","Connectivity":"12.3 km → Kochi Airport; Feeder shuttle ₹50 every 40 mins (5 am – 11 pm)","Facilities":"Beside NH 544, Aluva Bypass; KSRTC Bus Station 1.5 km","Zone":"North","Interchange":false},
+    "Pulinchodu": {"Tourist Attractions":"Northern suburbs of Kochi","Connectivity":"Connected to Aluva and Companypady","Facilities":"Residential area with local shops","Zone":"North","Interchange":false},
+    "Companypady": {"Tourist Attractions":"Near Thaikkattukara","Connectivity":"Key stop in northern suburbs","Facilities":"Residential with local amenities","Zone":"North","Interchange":false},
+    "Ambattukavu": {"Tourist Attractions":"Between Companypady and Muttom","Connectivity":"Part of first metro stretch","Facilities":"Residential with local shops","Zone":"North","Interchange":false},
+    "Muttom": {"Tourist Attractions":"Near Metro Operations Centre","Connectivity":"Metro junction station","Facilities":"Commercial area with office spaces","Zone":"North","Interchange":true},
+    "Kalamassery": {"Tourist Attractions":"Municipality of Kalamassery","Connectivity":"Between Muttom and Cochin University","Facilities":"Educational institutes, industries","Zone":"North","Interchange":false},
+    "Cochin University": {"Tourist Attractions":"CUSAT campus","Connectivity":"Between Kalamassery and Pathadipalam","Facilities":"Educational hub","Zone":"Central","Interchange":false},
+    "Pathadipalam": {"Tourist Attractions":"Residential hub","Connectivity":"Between CUSAT and Edapally","Facilities":"Shops and residential","Zone":"Central","Interchange":false},
+    "Edapally": {"Tourist Attractions":"Lulu Mall, St. George Church","Connectivity":"Major junction","Facilities":"Shopping malls, highway access","Zone":"Central","Interchange":true},
+    "Changampuzha Park": {"Tourist Attractions":"Cultural park","Connectivity":"Between Edapally and Palarivattom","Facilities":"Residential","Zone":"Central","Interchange":false},
+    "Palarivattom": {"Tourist Attractions":"Busy junction","Connectivity":"Link to MG Road","Facilities":"Commercial & residential","Zone":"Central","Interchange":false},
+    "JLN Stadium": {"Tourist Attractions":"Jawaharlal Nehru Stadium","Connectivity":"Sports hub","Facilities":"Shops and food joints","Zone":"Central","Interchange":false},
+    "Kaloor": {"Tourist Attractions":"Kaloor Stadium, commercial hub","Connectivity":"Bus junction","Facilities":"Shops & restaurants","Zone":"Central","Interchange":true},
+    "Town Hall": {"Tourist Attractions":"Cultural center","Connectivity":"Near Kaloor and MG Road","Facilities":"Markets & halls","Zone":"Central","Interchange":false},
+    "M.G Road": {"Tourist Attractions":"Shopping hub","Connectivity":"Major metro-commercial street","Facilities":"Malls & shops","Zone":"Central","Interchange":true},
+    "Maharaja's College": {"Tourist Attractions":"Near Maharaja's College","Connectivity":"Educational & cultural hub","Facilities":"Shops, students area","Zone":"Central","Interchange":false},
+    "Ernakulam South": {"Tourist Attractions":"Railway Station","Connectivity":"Metro-rail link","Facilities":"Commercial area","Zone":"South","Interchange":true},
+    "Kadavanthra": {"Tourist Attractions":"Residential hub","Connectivity":"Near Elamkulam","Facilities":"Shops & services","Zone":"South","Interchange":false},
+    "Elamkulam": {"Tourist Attractions":"Residential area","Connectivity":"Between Kadavanthra & Vyttila","Facilities":"Shops & residential","Zone":"South","Interchange":false},
+    "Vyttila": {"Tourist Attractions":"Vyttila Mobility Hub","Connectivity":"Transport hub","Facilities":"Shops, bus terminal","Zone":"South","Interchange":true},
+    "Thaikoodam": {"Tourist Attractions":"Residential","Connectivity":"Between Vyttila & Petta","Facilities":"Shops","Zone":"South","Interchange":false},
+    "Petta": {"Tourist Attractions":"Local commercial zone","Connectivity":"Between Thaikoodam & Vadakkekotta","Facilities":"Shops","Zone":"South","Interchange":false},
+    "Vadakkekotta": {"Tourist Attractions":"Residential area","Connectivity":"Between Petta & SN Junction","Facilities":"Shops","Zone":"South","Interchange":false},
+    "SN Junction": {"Tourist Attractions":"Residential/commercial","Connectivity":"Between Vadakkekotta & Tripunithura","Facilities":"Shops","Zone":"South","Interchange":false},
+    "Tripunithura": {"Tourist Attractions":"Cultural hub, palace","Connectivity":"Terminal station","Facilities":"Shops, cultural centers","Zone":"South","Interchange":false}
+  };
+
+  // ---------------- Global Variables ----------------
+  let metroMap, metroMarkers = {}, activeMetroMarker = null, routePolyline = null;
+  let selectedRoute = { start: null, end: null };
+  let currentMetroTheme = 'dark';
+  
+  // Make metroMap globally accessible
+  window.metroMap = metroMap;
+
+  // ---------------- Enhanced Map Initialization ----------------
+  function initializeMetroMap() {
+    console.log('Initializing metro map...');
+    
+    // Check if Leaflet is loaded
+    if (typeof L === 'undefined') {
+      console.error('Leaflet library not loaded!');
+      return;
+    }
+    console.log('Leaflet library loaded:', L);
+    
+    const mapElement = document.getElementById('metroMap');
+    if (!mapElement) {
+      console.error('Map element not found!');
+      return;
+    }
+    console.log('Map element found:', mapElement);
+    
+    try {
+      metroMap = L.map('metroMap').setView([10.025, 76.315], 12);
+      console.log('Leaflet map created:', metroMap);
+      
+      // Update global reference
+      window.metroMap = metroMap;
+    } catch (error) {
+      console.error('Error creating map:', error);
+      return;
+    }
+    
+    // Add different tile layers
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, 
+      attribution: '© OpenStreetMap contributors'
+    });
+    
+    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© CARTO'
+    });
+    
+    osmLayer.addTo(metroMap);
+    
+    // Store layers for theme switching
+    metroMap.layers = { osm: osmLayer, dark: darkLayer };
+    
+    // Create metro line coordinates
+    const lineCoords = STATIONS.map(st => [st.lat, st.lng]);
+    
+    // Add metro line
+    L.polyline(lineCoords, {
+      color: '#00bfa5',
+      weight: 6,
+      opacity: 0.8,
+      className: 'metro-line'
+    }).addTo(metroMap);
+
+    // Add stations with enhanced markers
+    STATIONS.forEach(station => {
+      const isInterchange = station.interchange;
+      const icon = L.divIcon({
+        className: 'custom-marker',
+        html: `<div class="marker-inner ${isInterchange ? 'interchange' : ''}">
+                 <i class="fas fa-subway"></i>
+               </div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+      
+      const marker = L.marker([station.lat, station.lng], { icon })
+        .addTo(metroMap)
+        .bindPopup(`
+          <div class="popup-content">
+            <h3>${station.name}</h3>
+            <p><strong>Zone:</strong> ${station.zone}</p>
+            ${isInterchange ? '<p><strong>Interchange Station</strong></p>' : ''}
+            <button onclick="openStationInfo('${station.name}')" class="popup-btn">
+              <i class="fas fa-info-circle"></i> More Info
+            </button>
+          </div>
+        `);
+      
+      metroMarkers[station.name] = marker;
+      marker.on('click', () => openStationInfo(station.name));
+    });
+  }
+
+  // ---------------- Enhanced Metro Line Functions ----------------
+  const TRACK_PADDING = 120, SPACING = 240, TOP_Y = 80;
+  const track = document.getElementById('track');
+  const svg = document.getElementById('connector');
+  const info = document.getElementById('info');
+  const titleEl = document.getElementById('info-title');
+  const textEl = document.getElementById('info-text');
+  const tooltip = document.getElementById('tooltip');
+
+  function buildEnhancedTrack() {
+    if (!track) return;
+    
+    track.querySelectorAll('.station').forEach(n => n.remove());
+    const totalWidth = TRACK_PADDING * 2 + (STATIONS.length - 1) * SPACING;
+    track.style.width = totalWidth + 'px';
+
+    STATIONS.forEach((station, i) => {
+      const sx = TRACK_PADDING + i * SPACING;
+      const isTop = true; // All stations now on the same horizontal line
+      const sy = TOP_Y; // All stations at the same Y position
+
+      const stationEl = document.createElement('div');
+      stationEl.className = 'station';
+      stationEl.style.left = sx + 'px';
+      stationEl.setAttribute('data-station', station.name);
+      stationEl.setAttribute('tabindex', '0');
+      stationEl.setAttribute('role', 'button');
+      stationEl.setAttribute('aria-label', `Station: ${station.name}`);
+
+      const marker = document.createElement('div');
+      marker.className = 'station-marker';
+      if (station.interchange) marker.classList.add('interchange');
+      marker.style.top = (sy - 18) + 'px';
+
+      const label = document.createElement('div');
+      label.className = 'station-label';
+      label.innerText = station.name;
+      label.style.top = (sy + 24) + 'px'; // All labels below the stations
+
+      // Enhanced hover effects
+      marker.addEventListener('mouseenter', () => {
+        marker.classList.add('hover');
+        label.classList.add('hover');
+        showTooltip(station.name, marker);
+      });
+      
+      marker.addEventListener('mouseleave', () => {
+        marker.classList.remove('hover');
+        label.classList.remove('hover');
+        hideTooltip();
+      });
+
+      // Click handler
+      stationEl.addEventListener('click', () => {
+        openStationInfo(station.name, marker);
+        centerMapOnStation(station);
+        scrollToStation(sx);
+      });
+
+      // Keyboard accessibility
+      stationEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          stationEl.click();
+        }
+      });
+
+      stationEl.appendChild(marker);
+      stationEl.appendChild(label);
+      track.appendChild(stationEl);
+    });
+  }
+
+  function drawAnimatedPath() {
+    if (!svg) return;
+    
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.setAttribute('width', track.clientWidth);
+    svg.setAttribute('height', track.clientHeight);
+
+    const CENTER_Y = TOP_Y; // All stations are now on the same line
+    const points = STATIONS.map((_, i) => ({
+      x: TRACK_PADDING + i * SPACING,
+      y: CENTER_Y // All stations at the same Y position
+    }));
+
+    // Draw the main horizontal metro line that connects all stations
+    const mainLineStart = TRACK_PADDING; // Start from first station
+    const mainLineEnd = TRACK_PADDING + (STATIONS.length - 1) * SPACING; // End at last station
+    
+    // Create a single continuous horizontal line
+    const mainLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    mainLine.setAttribute('x1', mainLineStart);
+    mainLine.setAttribute('y1', CENTER_Y);
+    mainLine.setAttribute('x2', mainLineEnd);
+    mainLine.setAttribute('y2', CENTER_Y);
+    mainLine.setAttribute('class', 'main-metro-line');
+    mainLine.setAttribute('stroke-width', '20');
+    mainLine.setAttribute('stroke', 'url(#metroGradient)');
+    mainLine.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(mainLine);
+
+    // Draw station markers on the main line first (so connection line appears on top)
+    points.forEach((point, idx) => {
+      const stationMarker = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      stationMarker.setAttribute('cx', point.x);
+      stationMarker.setAttribute('cy', CENTER_Y);
+      stationMarker.setAttribute('r', '8');
+      stationMarker.setAttribute('class', 'main-line-station');
+      svg.appendChild(stationMarker);
+    });
+
+    // Draw a connection line through all station markers (drawn after markers so it appears on top)
+    const connectionLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    connectionLine.setAttribute('x1', points[0].x);
+    connectionLine.setAttribute('y1', CENTER_Y);
+    connectionLine.setAttribute('x2', points[points.length - 1].x);
+    connectionLine.setAttribute('y2', CENTER_Y);
+    connectionLine.setAttribute('class', 'station-connection-line');
+    connectionLine.setAttribute('stroke-width', '8');
+    connectionLine.setAttribute('stroke', '#00bfa5');
+    connectionLine.setAttribute('stroke-linecap', 'round');
+    connectionLine.setAttribute('opacity', '1');
+    connectionLine.setAttribute('filter', 'drop-shadow(0 2px 8px rgba(0, 191, 165, 0.6))');
+    svg.appendChild(connectionLine);
+
+    // Animate main line drawing
+    const mainLineLength = mainLineEnd - mainLineStart;
+    mainLine.style.strokeDasharray = mainLineLength + ' ' + mainLineLength;
+    mainLine.style.strokeDashoffset = mainLineLength;
+    
+    requestAnimationFrame(() => {
+      mainLine.style.transition = 'stroke-dashoffset 3s cubic-bezier(0.4, 0, 0.2, 1)';
+      mainLine.style.strokeDashoffset = '0';
+    });
+
+    // Animate connection line drawing (slightly delayed)
+    const connectionLineLength = points[points.length - 1].x - points[0].x;
+    connectionLine.style.strokeDasharray = connectionLineLength + ' ' + connectionLineLength;
+    connectionLine.style.strokeDashoffset = connectionLineLength;
+    
+    setTimeout(() => {
+      requestAnimationFrame(() => {
+        connectionLine.style.transition = 'stroke-dashoffset 2.5s cubic-bezier(0.4, 0, 0.2, 1)';
+        connectionLine.style.strokeDashoffset = '0';
+      });
+    }, 1500); // Start after main line starts
+
+    // Animate station markers on main line
+    setTimeout(() => {
+      document.querySelectorAll('.main-line-station').forEach((marker, idx) => {
+        marker.style.opacity = '0';
+        marker.style.transform = 'scale(0)';
+        marker.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        
+        setTimeout(() => {
+          marker.style.opacity = '1';
+          marker.style.transform = 'scale(1)';
+        }, 2000 + idx * 100); // Start after main line animation
+      });
+    }, 2000);
+  }
+
+  // ---------------- Enhanced Station Information ----------------
+  function openStationInfo(name, markerDiv) {
+    if (!titleEl || !textEl) return;
+    
+    titleEl.innerHTML = `<i class="fas fa-subway"></i> ${name}`;
+    const details = STATION_DETAILS[name];
+    const station = STATIONS.find(s => s.name === name);
+    
+    textEl.innerHTML = `
+      <div class="station-details">
+        <div class="detail-section">
+          <h4><i class="fas fa-map-marker-alt"></i> Zone Information</h4>
+          <p><strong>Zone:</strong> ${station.zone}</p>
+          <p><strong>Interchange:</strong> ${station.interchange ? 'Yes' : 'No'}</p>
+        </div>
+        <div class="detail-section">
+          <h4><i class="fas fa-mountain"></i> Tourist Attractions</h4>
+          <p>${details["Tourist Attractions"]}</p>
+        </div>
+        <div class="detail-section">
+          <h4><i class="fas fa-bus"></i> Connectivity</h4>
+          <p>${details["Connectivity"]}</p>
+        </div>
+        <div class="detail-section">
+          <h4><i class="fas fa-building"></i> Facilities</h4>
+          <p>${details["Facilities"]}</p>
+        </div>
+      </div>
+    `;
+    
+    if (info) {
+      info.classList.add('active');
+    }
+    
+    if (activeMetroMarker) activeMetroMarker.classList.remove('active');
+    if (markerDiv) {
+      markerDiv.classList.add('active');
+      activeMetroMarker = markerDiv;
+    }
+  }
+
+  // ---------------- Route Planning Functions ----------------
+  function planRoute() {
+    const startStation = document.getElementById('startStation').value;
+    const endStation = document.getElementById('endStation').value;
+    
+    if (!startStation || !endStation) {
+      alert('Please select both start and end stations');
+      return;
+    }
+    
+    if (startStation === endStation) {
+      alert('Start and end stations cannot be the same');
+      return;
+    }
+    
+    const startIndex = STATIONS.findIndex(s => s.name === startStation);
+    const endIndex = STATIONS.findIndex(s => s.name === endStation);
+    
+    if (startIndex === -1 || endIndex === -1) return;
+    
+    // Clear existing route
+    clearRoute();
+    
+    // Calculate route stations
+    const routeStations = [];
+    const minIndex = Math.min(startIndex, endIndex);
+    const maxIndex = Math.max(startIndex, endIndex);
+    
+    for (let i = minIndex; i <= maxIndex; i++) {
+      routeStations.push(STATIONS[i]);
+    }
+    
+    // Highlight route on map
+    highlightRouteOnMap(routeStations);
+    
+    // Highlight route on metro line
+    highlightRouteOnMetroLine(routeStations);
+    
+    // Show route information
+    showRouteInfo(routeStations);
+    
+    selectedRoute = { start: startStation, end: endStation };
+  }
+
+  function highlightRouteOnMap(stations) {
+    const routeCoords = stations.map(s => [s.lat, s.lng]);
+    
+    routePolyline = L.polyline(routeCoords, {
+      color: '#ff6b6b',
+      weight: 8,
+      opacity: 0.8,
+      className: 'route-path'
+    }).addTo(metroMap);
+    
+    // Fit map to route
+    const group = new L.featureGroup([routePolyline]);
+    metroMap.fitBounds(group.getBounds().pad(0.1));
+  }
+
+  function highlightRouteOnMetroLine(stations) {
+    // Add visual indicators for route stations
+    stations.forEach(station => {
+      const stationEl = document.querySelector(`[data-station="${station.name}"]`);
+      if (stationEl) {
+        stationEl.classList.add('route-station');
+      }
+    });
+
+    // Highlight station markers on main line for route stations
+    stations.forEach((station, idx) => {
+      const stationIndex = STATIONS.findIndex(s => s.name === station.name);
+      const mainLineMarker = document.querySelectorAll('.main-line-station')[stationIndex];
+      if (mainLineMarker) {
+        mainLineMarker.classList.add('route-main-station');
+      }
+    });
+
+    // Highlight main line segments for the route
+    const startIndex = STATIONS.findIndex(s => s.name === stations[0].name);
+    const endIndex = STATIONS.findIndex(s => s.name === stations[stations.length - 1].name);
+    const minIndex = Math.min(startIndex, endIndex);
+    const maxIndex = Math.max(startIndex, endIndex);
+
+    // Create a route overlay on the main line
+    const CENTER_Y = TOP_Y; // All stations are now on the same line
+    const routeStartX = TRACK_PADDING + minIndex * SPACING;
+    const routeEndX = TRACK_PADDING + maxIndex * SPACING;
+    
+    const routeOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    routeOverlay.setAttribute('x1', routeStartX);
+    routeOverlay.setAttribute('y1', CENTER_Y);
+    routeOverlay.setAttribute('x2', routeEndX);
+    routeOverlay.setAttribute('y2', CENTER_Y);
+    routeOverlay.setAttribute('class', 'route-main-line');
+    svg.appendChild(routeOverlay);
+
+    // Highlight the connection line for the route
+    const routeConnectionOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    routeConnectionOverlay.setAttribute('x1', routeStartX);
+    routeConnectionOverlay.setAttribute('y1', CENTER_Y);
+    routeConnectionOverlay.setAttribute('x2', routeEndX);
+    routeConnectionOverlay.setAttribute('y2', CENTER_Y);
+    routeConnectionOverlay.setAttribute('class', 'route-connection-line');
+    routeConnectionOverlay.setAttribute('stroke-width', '8');
+    routeConnectionOverlay.setAttribute('stroke', '#ff6b6b');
+    routeConnectionOverlay.setAttribute('stroke-linecap', 'round');
+    routeConnectionOverlay.setAttribute('opacity', '0.9');
+    routeConnectionOverlay.setAttribute('filter', 'drop-shadow(0 2px 8px rgba(255, 107, 107, 0.5))');
+    svg.appendChild(routeConnectionOverlay);
+  }
+
+  function showRouteInfo(stations) {
+    const startStation = stations[0];
+    const endStation = stations[stations.length - 1];
+    const totalStations = stations.length;
+    const estimatedTime = totalStations * 2; // 2 minutes per station
+    
+    if (!textEl) return;
+    
+    textEl.innerHTML = `
+      <div class="route-info">
+        <h3><i class="fas fa-route"></i> Route Information</h3>
+        <div class="route-summary">
+          <p><strong>From:</strong> ${startStation.name}</p>
+          <p><strong>To:</strong> ${endStation.name}</p>
+          <p><strong>Stations:</strong> ${totalStations}</p>
+          <p><strong>Estimated Time:</strong> ${estimatedTime} minutes</p>
+        </div>
+        <div class="route-stations">
+          <h4>Route Stations:</h4>
+          <div class="station-list">
+            ${stations.map((s, i) => `
+              <div class="route-station-item ${i === 0 ? 'start' : i === stations.length - 1 ? 'end' : ''}">
+                <span class="station-number">${i + 1}</span>
+                <span class="station-name">${s.name}</span>
+                ${s.interchange ? '<span class="interchange-badge">Interchange</span>' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    
+    if (info) {
+      info.classList.add('active');
+    }
+  }
+
+  function clearRoute() {
+    if (routePolyline && metroMap) {
+      metroMap.removeLayer(routePolyline);
+      routePolyline = null;
+    }
+    
+    // Remove route highlighting
+    document.querySelectorAll('.route-station').forEach(el => {
+      el.classList.remove('route-station');
+    });
+
+    // Remove route main station highlighting
+    document.querySelectorAll('.route-main-station').forEach(el => {
+      el.classList.remove('route-main-station');
+    });
+
+    // Remove route main line overlay
+    document.querySelectorAll('.route-main-line').forEach(el => {
+      el.remove();
+    });
+
+    // Remove route connection line overlay
+    document.querySelectorAll('.route-connection-line').forEach(el => {
+      el.remove();
+    });
+    
+    selectedRoute = { start: null, end: null };
+    const startSelect = document.getElementById('startStation');
+    const endSelect = document.getElementById('endStation');
+    if (startSelect) startSelect.value = '';
+    if (endSelect) endSelect.value = '';
+  }
+
+  // ---------------- Utility Functions ----------------
+  function centerMapOnStation(station) {
+    if (metroMap) {
+      metroMap.setView([station.lat, station.lng], 15);
+      if (metroMarkers[station.name]) {
+        metroMarkers[station.name].openPopup();
+      }
+    }
+  }
+
+  function scrollToStation(x) {
+    const container = document.getElementById('metroContainer');
+    if (!container) return;
+    
+    const containerCenter = container.clientWidth / 2;
+    const desiredScrollLeft = x - containerCenter;
+    smoothScrollTo(container, desiredScrollLeft, 500);
+  }
+
+  function smoothScrollTo(element, target, duration) {
+    const start = element.scrollLeft;
+    const change = target - start;
+    const startTime = performance.now();
+    
+    const easeInOut = t => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+    
+    function animate(now) {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      element.scrollLeft = start + change * easeInOut(t);
+      if (t < 1) requestAnimationFrame(animate);
+    }
+    
+    requestAnimationFrame(animate);
+  }
+
+  function showTooltip(name, marker) {
+    if (!tooltip) return;
+    
+    const details = STATION_DETAILS[name];
+    tooltip.innerHTML = `<i class="fas fa-subway"></i> ${name}<br><small>${details["Tourist Attractions"]}</small>`;
+    
+    const rect = marker.getBoundingClientRect();
+    const container = document.getElementById('metroContainer');
+    if (!container) return;
+    
+    tooltip.style.left = (rect.left + rect.width / 2 + container.scrollLeft) + 'px';
+    tooltip.style.top = (rect.top - 40) + 'px';
+    tooltip.style.display = 'block';
+    tooltip.style.opacity = '1';
+  }
+
+  function hideTooltip() {
+    if (!tooltip) return;
+    
+    tooltip.style.opacity = '0';
+    setTimeout(() => {
+      tooltip.style.display = 'none';
+    }, 200);
+  }
+
+  // ---------------- Theme and View Controls ----------------
+  function changeMetroTheme(theme) {
+    currentMetroTheme = theme;
+    const body = document.body;
+    
+    if (theme === 'light') {
+      body.classList.add('light-theme');
+    } else {
+      body.classList.remove('light-theme');
+    }
+    
+    // Change map tiles
+    if (metroMap && metroMap.layers) {
+      metroMap.removeLayer(metroMap.layers[currentMetroTheme === 'dark' ? 'osm' : 'dark']);
+      metroMap.addLayer(metroMap.layers[currentMetroTheme === 'dark' ? 'dark' : 'osm']);
+    }
+  }
+
+  function changeViewMode(mode) {
+    const mapContainer = document.getElementById('mapContainer');
+    const metroContainer = document.getElementById('metroContainer');
+    
+    if (!mapContainer || !metroContainer) return;
+    
+    switch (mode) {
+      case 'map':
+        mapContainer.style.display = 'block';
+        metroContainer.style.display = 'none';
+        break;
+      case 'metro':
+        mapContainer.style.display = 'none';
+        metroContainer.style.display = 'block';
+        break;
+      default:
+        mapContainer.style.display = 'block';
+        metroContainer.style.display = 'block';
+    }
+  }
+
+  // ---------------- Search Functionality ----------------
+  function searchStations(query) {
+    const filteredStations = STATIONS.filter(station => 
+      station.name.toLowerCase().includes(query.toLowerCase())
+    );
+    
+    // Highlight matching stations
+    document.querySelectorAll('.station').forEach(el => {
+      const stationName = el.getAttribute('data-station');
+      const matches = filteredStations.some(s => s.name === stationName);
+      el.style.opacity = matches ? '1' : '0.3';
+    });
+    
+    if (filteredStations.length > 0 && query.length > 0) {
+      const firstMatch = filteredStations[0];
+      centerMapOnStation(firstMatch);
+    }
+  }
+
+  function initializeMetroApp() {
+    console.log('Initializing metro app...');
+    
+    // Check if map is already initialized and working
+    if (window.metroMap && typeof window.metroMap.setView === 'function') {
+      console.log('Map already exists and is functional, skipping initialization');
+      return;
+    }
+    
+    // Initialize map
+    initializeMetroMap();
+    
+    // Build metro line
+    buildEnhancedTrack();
+    drawAnimatedPath();
+    
+    // Populate station dropdowns
+    const startSelect = document.getElementById('startStation');
+    const endSelect = document.getElementById('endStation');
+    
+    if (startSelect && endSelect) {
+      STATIONS.forEach(station => {
+        const option1 = new Option(station.name, station.name);
+        const option2 = new Option(station.name, station.name);
+        startSelect.add(option1);
+        endSelect.add(option2);
+      });
+    }
+    
+    // Add event listeners
+    const planRouteBtn = document.getElementById('planRoute');
+    const clearRouteBtn = document.getElementById('clearRoute');
+    const viewModeSelect = document.getElementById('viewMode');
+    const searchInput = document.getElementById('searchStation');
+    
+    if (planRouteBtn) planRouteBtn.addEventListener('click', planRoute);
+    if (clearRouteBtn) clearRouteBtn.addEventListener('click', clearRoute);
+    if (viewModeSelect) viewModeSelect.addEventListener('change', (e) => changeViewMode(e.target.value));
+    if (searchInput) searchInput.addEventListener('input', (e) => searchStations(e.target.value));
+    
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      buildEnhancedTrack();
+      drawAnimatedPath();
+    });
+  }
+
+  // ---------------- Initialize Metro Map when Maps section is shown ----------------
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize metro map when maps section is first accessed
+    // This will be called by loadMaps() in main.js
+    console.log('Maps section DOM ready');
+    
+    // Make functions globally available
+    window.initializeMetroApp = initializeMetroApp;
+    window.initializeMetroMap = initializeMetroMap;
+    window.planRoute = planRoute;
+    window.clearRoute = clearRoute;
+    window.changeViewMode = changeViewMode;
+    window.searchStations = searchStations;
+  });
+  </script>
+</body>
+</html>

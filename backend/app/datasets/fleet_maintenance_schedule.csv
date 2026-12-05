@@ -1,0 +1,6 @@
+trainset_id,maintenance_type,scheduled_start,scheduled_end,status,assigned_technician,estimated_cost,priority,description,parts_required,notes
+KMRL-001,Routine,2024-10-01 08:00:00,2024-10-01 12:00:00,Scheduled,Tech-01,15000,Medium,Routine maintenance for KMRL-001,Yes,Routine service
+KMRL-002,Preventive,2024-10-02 09:00:00,2024-10-02 15:00:00,Scheduled,Tech-02,25000,High,Preventive maintenance for KMRL-002,Yes,Preventive service
+KMRL-003,Corrective,2024-09-26 10:00:00,2024-09-26 14:00:00,In Progress,Tech-03,35000,Critical,Corrective maintenance for KMRL-003,Yes,Urgent repair
+KMRL-004,Routine,2024-10-03 08:00:00,2024-10-03 12:00:00,Scheduled,Tech-04,15000,Medium,Routine maintenance for KMRL-004,No,Routine service
+KMRL-005,Emergency,2024-09-25 16:00:00,2024-09-25 20:00:00,Completed,Tech-05,45000,Critical,Emergency maintenance for KMRL-005,Yes,Emergency repair
